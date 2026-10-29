@@ -36,10 +36,10 @@ public class TransactionHashGenerator {
                 String.valueOf(tradeId),
                 String.valueOf(sellerId),
                 String.valueOf(buyerId),
-                energyAmount.toPlainString(),
-                clearingPrice.toPlainString(),
-                transferAmount.toPlainString(),
-                completedAt.toString());
+                energyAmount.stripTrailingZeros().toPlainString(),
+                clearingPrice.stripTrailingZeros().toPlainString(),
+                transferAmount.stripTrailingZeros().toPlainString(),
+                completedAt.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString());
 
         try {
             MessageDigest digest = MessageDigest.getInstance(ALGORITHM);

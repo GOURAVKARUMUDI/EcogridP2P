@@ -52,7 +52,7 @@ public class SettlementService {
             throw new SettlementConflictException("Trade " + trade.tradeId() + " has already been settled");
         }
 
-        Instant completedAt = Instant.now();
+        Instant completedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),
@@ -108,7 +108,7 @@ public class SettlementService {
         }
 
         TradeDetails trade = matchingServiceClient.getTrade(settlement.getTradeId());
-        Instant completedAt = Instant.now();
+        Instant completedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),

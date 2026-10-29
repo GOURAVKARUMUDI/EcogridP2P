@@ -13,19 +13,26 @@ echo "=========================================================="
 echo " Starting EcoGrid P2P Microservices Architecture"
 echo "=========================================================="
 
-# Check PostgreSQL connectivity on port 5433 or 5432
-PG_PORT="${DB_PORT:-5433}"
+# Check PostgreSQL connectivity on port 5432 or 5433
+if nc -z localhost 5432 2>/dev/null; then
+    PG_PORT=5432
+elif nc -z localhost 5433 2>/dev/null; then
+    PG_PORT=5433
+else
+    PG_PORT="${DB_PORT:-5432}"
+fi
+export DB_PORT="$PG_PORT"
 echo "--> Checking PostgreSQL connection on localhost:${PG_PORT}..."
 if nc -z localhost "$PG_PORT" 2>/dev/null; then
     echo "    [OK] PostgreSQL detected on port ${PG_PORT}."
 else
     echo "    [WARN] PostgreSQL not responding on port ${PG_PORT}."
-    echo "    Ensure PostgreSQL 16 is running on port ${PG_PORT} (or set DB_PORT)."
+    echo "    Ensure PostgreSQL 16 is running on port ${PG_PORT}."
 fi
 
 # 1. Start Eureka Server (Port 8761)
 echo "--> Starting eureka-server (8761)..."
-java -jar eureka-server/target/eureka-server-1.0.0.jar > logs/eureka-server.log 2>&1 &
+nohup java -jar eureka-server/target/eureka-server-1.0.0.jar > logs/eureka-server.log 2>&1 &
 EUREKA_PID=$!
 echo "$EUREKA_PID" >> "$PID_FILE"
 echo "    eureka-server started with PID $EUREKA_PID"
@@ -46,7 +53,7 @@ for S_SPEC in "${SERVICES[@]}"; do
     NAME="${S_SPEC%%:*}"
     PORT="${S_SPEC##*:}"
     echo "--> Starting ${NAME} (${PORT})..."
-    java -jar "${NAME}/target/${NAME}-1.0.0.jar" > "logs/${NAME}.log" 2>&1 &
+    nohup java -jar "${NAME}/target/${NAME}-1.0.0.jar" > "logs/${NAME}.log" 2>&1 &
     PID=$!
     echo "$PID" >> "$PID_FILE"
     echo "    ${NAME} started with PID $PID"
