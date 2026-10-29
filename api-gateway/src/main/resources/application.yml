@@ -13,35 +13,35 @@ spring:
         - id: prosumer-auth-route
           uri: lb://PROSUMER-SERVICE
           predicates:
-            - Path=/api/auth/**
+            - Path=/api/auth, /api/auth/**
           filters:
             - StripPrefix=0
 
         - id: prosumer-service-route
           uri: lb://PROSUMER-SERVICE
           predicates:
-            - Path=/api/prosumers/**
+            - Path=/api/prosumers, /api/prosumers/**
           filters:
             - StripPrefix=0
 
         - id: telemetry-service-route
           uri: lb://TELEMETRY-SERVICE
           predicates:
-            - Path=/api/telemetry/**
+            - Path=/api/telemetry, /api/telemetry/**
           filters:
             - StripPrefix=0
 
         - id: matching-service-route
           uri: lb://MATCHING-SERVICE
           predicates:
-            - Path=/api/matching/**
+            - Path=/api/matching, /api/matching/**
           filters:
             - StripPrefix=0
 
         - id: settlement-service-route
           uri: lb://SETTLEMENT-SERVICE
           predicates:
-            - Path=/api/settlement/**
+            - Path=/api/settlement, /api/settlement/**
           filters:
             - StripPrefix=0
 

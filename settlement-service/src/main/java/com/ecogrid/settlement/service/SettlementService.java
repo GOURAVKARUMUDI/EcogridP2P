@@ -48,6 +48,10 @@ public class SettlementService {
         TradeDetails trade = matchingServiceClient.getTrade(request.getTradeId());
         AccessGuard.requireTradePartyOrPlatformRole(callerRole, callerProsumerId, trade.sellerId(), trade.buyerId());
 
+        if (settlementRepository.findByTradeId(trade.tradeId()).isPresent() || "SETTLED".equalsIgnoreCase(trade.tradeStatus())) {
+            throw new SettlementConflictException("Trade " + trade.tradeId() + " has already been settled");
+        }
+
         Instant completedAt = Instant.now();
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),

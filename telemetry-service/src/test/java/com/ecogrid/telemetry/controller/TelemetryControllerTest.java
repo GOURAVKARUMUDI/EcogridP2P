@@ -84,6 +84,30 @@ class TelemetryControllerTest {
     }
 
     @Test
+    void submit_returns400_onMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/telemetry")
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", USER_1_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ malformed_json_body"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("MALFORMED_REQUEST"));
+    }
+
+    @Test
+    void submit_returns400_onMissingProsumerId() throws Exception {
+        mockMvc.perform(post("/api/telemetry")
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", USER_1_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "energyGenerated": 5.0, "energyConsumed": 2.0 }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
     void latest_returns404_whenNoReadings() throws Exception {
         when(telemetryService.latest(USER_99_ID)).thenThrow(new NoTelemetryFoundException(USER_99_ID));
 

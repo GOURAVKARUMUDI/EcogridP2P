@@ -2,6 +2,7 @@ package com.ecogrid.settlement.controller;
 
 import com.ecogrid.settlement.dto.SettlementResponse;
 import com.ecogrid.settlement.entity.SettlementStatus;
+import com.ecogrid.settlement.exception.SettlementConflictException;
 import com.ecogrid.settlement.exception.TradeNotFoundException;
 import com.ecogrid.settlement.service.SettlementService;
 import org.junit.jupiter.api.Test;
@@ -84,6 +85,30 @@ class SettlementControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void settle_returns400_onMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/settlement")
+                        .header("X-Auth-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bad_json\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("MALFORMED_REQUEST"));
+    }
+
+    @Test
+    void settle_returns409_onSettlementConflict() throws Exception {
+        when(settlementService.settle(any(), any(), any())).thenThrow(new SettlementConflictException("Trade already settled"));
+
+        mockMvc.perform(post("/api/settlement")
+                        .header("X-Auth-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "tradeId": "%s", "transferAmount": 10.00 }
+                                """.formatted(TRADE_101_ID)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("SETTLEMENT_CONFLICT"));
     }
 
     @Test

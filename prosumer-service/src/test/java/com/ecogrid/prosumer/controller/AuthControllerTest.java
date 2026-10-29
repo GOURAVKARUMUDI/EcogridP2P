@@ -6,6 +6,7 @@ import com.ecogrid.prosumer.entity.ProsumerStatus;
 import com.ecogrid.prosumer.entity.Role;
 import com.ecogrid.prosumer.exception.DuplicateEmailException;
 import com.ecogrid.prosumer.exception.InvalidCredentialsException;
+import com.ecogrid.prosumer.exception.InvalidSelfRegistrationRoleException;
 import com.ecogrid.prosumer.service.AuthService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,34 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void register_returns400_onSelfRegisteringAdminRole() throws Exception {
+        when(authService.register(any())).thenThrow(new InvalidSelfRegistrationRoleException());
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Attacker",
+                                  "email": "attacker@evil.com",
+                                  "password": "StrongPass!123",
+                                  "gridNodeId": "NODE-001",
+                                  "accountType": "ADMIN"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_ROLE"));
+    }
+
+    @Test
+    void register_returns400_onMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Incomplete JSON"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("MALFORMED_REQUEST"));
     }
 
     @Test

@@ -30,6 +30,9 @@ public class JwtService {
         if (!StringUtils.hasText(secret)) {
             throw new IllegalStateException("JWT secret is not configured. Set the JWT_SECRET environment variable.");
         }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalArgumentException("JWT secret must be at least 256 bits (32 bytes) long for HS256 algorithm.");
+        }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = jwtProperties.getExpirationMs();
     }

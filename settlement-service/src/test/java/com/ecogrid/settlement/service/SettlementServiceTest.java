@@ -7,6 +7,7 @@ import com.ecogrid.settlement.dto.SettlementResponse;
 import com.ecogrid.settlement.dto.VerifyResponse;
 import com.ecogrid.settlement.entity.Settlement;
 import com.ecogrid.settlement.entity.SettlementStatus;
+import com.ecogrid.settlement.exception.SettlementConflictException;
 import com.ecogrid.settlement.repository.SettlementRepository;
 import com.ecogrid.settlement.security.ForbiddenException;
 import com.ecogrid.settlement.util.TransactionHashGenerator;
@@ -64,6 +65,7 @@ class SettlementServiceTest {
         request.setTransferAmount(new BigDecimal("30.00"));
 
         when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(trade);
+        when(settlementRepository.findByTradeId(TRADE_101_ID)).thenReturn(Optional.empty());
         when(hashGenerator.generate(eq(TRADE_101_ID), eq(SELLER_1_ID), eq(BUYER_2_ID), any(), any(), any(), any()))
                 .thenReturn("abc123hash");
         when(settlementRepository.save(any(Settlement.class))).thenAnswer(invocation -> {
@@ -103,6 +105,7 @@ class SettlementServiceTest {
         request.setTransferAmount(new BigDecimal("30.00"));
 
         when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(trade);
+        when(settlementRepository.findByTradeId(TRADE_101_ID)).thenReturn(Optional.empty());
         when(hashGenerator.generate(eq(TRADE_101_ID), eq(SELLER_1_ID), eq(BUYER_2_ID), any(), any(), any(), any()))
                 .thenReturn("abc123hash");
         when(settlementRepository.save(any(Settlement.class))).thenAnswer(invocation -> {
@@ -114,6 +117,27 @@ class SettlementServiceTest {
         SettlementResponse response = settlementService.settle(request, "ADMIN", BUYER_999_ID);
 
         assertThat(response.getSettlementId()).isEqualTo(SETTLEMENT_55_ID);
+    }
+
+    @Test
+    void settle_throwsConflict_whenTradeAlreadySettled() {
+        SettlementRequest request = new SettlementRequest();
+        request.setTradeId(TRADE_101_ID);
+        request.setTransferAmount(new BigDecimal("30.00"));
+
+        Settlement existing = new Settlement();
+        existing.setSettlementId(SETTLEMENT_55_ID);
+        existing.setTradeId(TRADE_101_ID);
+
+        when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(trade);
+        when(settlementRepository.findByTradeId(TRADE_101_ID)).thenReturn(Optional.of(existing));
+
+        assertThatThrownBy(() -> settlementService.settle(request, "PROSUMER", SELLER_1_ID))
+                .isInstanceOf(SettlementConflictException.class)
+                .hasMessageContaining("already been settled");
+
+        verify(settlementRepository, never()).save(any());
+        verify(matchingServiceClient, never()).markTradeSettled(any());
     }
 
     @Test

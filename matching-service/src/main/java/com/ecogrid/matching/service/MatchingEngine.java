@@ -51,11 +51,21 @@ public class MatchingEngine {
         List<Listing> partiallyFilled = listingRepository
                 .findByStatusAndPricePerUnitLessThanEqualOrderByPricePerUnitAsc(ListingStatus.PARTIALLY_FILLED, request.getMaxPrice());
 
-        Listing bestListing = concatSortedByPriceThenAge(eligible, partiallyFilled)
+        Listing candidate = concatSortedByPriceThenAge(eligible, partiallyFilled)
                 .stream()
                 .filter(l -> l.getAvailableAmount().compareTo(BigDecimal.ZERO) > 0)
                 .findFirst()
                 .orElseThrow(NoMatchFoundException::new);
+
+        // Pessimistic write lock ensures no concurrent trade can oversell this listing
+        Listing bestListing = listingRepository.findByIdWithLock(candidate.getListingId())
+                .orElseThrow(NoMatchFoundException::new);
+
+        if (bestListing.getAvailableAmount().compareTo(BigDecimal.ZERO) <= 0
+                || bestListing.getStatus() == ListingStatus.FILLED
+                || bestListing.getStatus() == ListingStatus.CANCELLED) {
+            throw new NoMatchFoundException();
+        }
 
         BigDecimal matchedAmount = request.getEnergyAmount().min(bestListing.getAvailableAmount());
         BigDecimal clearingPrice = bestListing.getPricePerUnit();

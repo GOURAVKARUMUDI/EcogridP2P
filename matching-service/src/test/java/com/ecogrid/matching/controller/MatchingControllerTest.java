@@ -4,6 +4,7 @@ import com.ecogrid.matching.dto.ListingResponse;
 import com.ecogrid.matching.dto.TradeResponse;
 import com.ecogrid.matching.entity.ListingStatus;
 import com.ecogrid.matching.entity.TradeStatus;
+import com.ecogrid.matching.exception.InvalidTradeStateTransitionException;
 import com.ecogrid.matching.exception.NoMatchFoundException;
 import com.ecogrid.matching.service.ListingService;
 import com.ecogrid.matching.service.MatchingEngine;
@@ -161,6 +162,48 @@ class MatchingControllerTest {
                                 """.formatted(BUYER_2_ID)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("NO_MATCH_FOUND"));
+    }
+
+    @Test
+    void createListing_returns400_onMalformedJson() throws Exception {
+        mockMvc.perform(post("/api/matching/list")
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", SELLER_1_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bad_json\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("MALFORMED_REQUEST"));
+    }
+
+    @Test
+    void match_returns400_onNegativeAmount() throws Exception {
+        mockMvc.perform(post("/api/matching/match")
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", BUYER_2_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "buyerId": "%s", "energyAmount": -5.0, "maxPrice": 7.0 }
+                                """.formatted(BUYER_2_ID)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void updateStatus_returns409_onInvalidStateTransition() throws Exception {
+        when(tradeService.findById(TRADE_101_ID)).thenReturn(
+                new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
+                        TradeStatus.SETTLED, Instant.now(), Instant.now()));
+        when(tradeService.updateStatus(eq(TRADE_101_ID), eq(TradeStatus.MATCHED)))
+                .thenThrow(new InvalidTradeStateTransitionException("Cannot move from SETTLED to MATCHED"));
+
+        mockMvc.perform(patch("/api/matching/trades/" + TRADE_101_ID + "/status")
+                        .header("X-Internal-Token", DEV_INTERNAL_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "tradeStatus": "MATCHED" }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("INVALID_STATE_TRANSITION"));
     }
 
     @Test

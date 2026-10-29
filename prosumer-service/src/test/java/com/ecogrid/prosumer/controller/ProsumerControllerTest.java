@@ -191,4 +191,15 @@ class ProsumerControllerTest {
                         .with(SecurityMockMvcRequestPostProcessors.authentication(authAs("operator@example.com", USER_2_ID, "OPERATOR"))))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void update_returns400_onMalformedJson() throws Exception {
+        mockMvc.perform(put("/api/prosumers/" + USER_1_ID)
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(authAs("prosumer@example.com", USER_1_ID, "PROSUMER")))
+                        .with(SecurityMockMvcRequestPostProcessors.csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bad_json\":"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("MALFORMED_REQUEST"));
+    }
 }

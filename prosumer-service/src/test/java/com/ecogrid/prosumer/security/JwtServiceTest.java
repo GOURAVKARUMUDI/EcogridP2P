@@ -72,4 +72,23 @@ class JwtServiceTest {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
                 () -> new JwtService(props));
     }
+
+    @Test
+    void weakSecret_throwsOnConstruction() {
+        JwtProperties props = new JwtProperties();
+        props.setSecret("too-short-key");
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new JwtService(props));
+    }
+
+    @Test
+    void tamperedToken_failsParsing() {
+        JwtService jwtService = new JwtService(properties(60_000));
+        JwtService.GeneratedToken token = jwtService.generateToken(sampleProsumer());
+        String tampered = token.token().substring(0, token.token().length() - 4) + "abcd";
+
+        Optional<Claims> claims = jwtService.parseClaims(tampered);
+        assertThat(claims).isEmpty();
+    }
 }

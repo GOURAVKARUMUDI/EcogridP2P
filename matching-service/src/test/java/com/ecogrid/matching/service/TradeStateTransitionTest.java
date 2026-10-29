@@ -1,0 +1,142 @@
+package com.ecogrid.matching.service;
+
+import com.ecogrid.matching.dto.TradeResponse;
+import com.ecogrid.matching.entity.Trade;
+import com.ecogrid.matching.entity.TradeStatus;
+import com.ecogrid.matching.exception.InvalidTradeStateTransitionException;
+import com.ecogrid.matching.repository.TradeRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class TradeStateTransitionTest {
+
+    private static final UUID TRADE_ID = UUID.randomUUID();
+    private static final UUID LISTING_ID = UUID.randomUUID();
+    private static final UUID SELLER_ID = UUID.randomUUID();
+    private static final UUID BUYER_ID = UUID.randomUUID();
+
+    @Mock
+    private TradeRepository tradeRepository;
+
+    private TradeService tradeService;
+
+    @BeforeEach
+    void setUp() {
+        tradeService = new TradeService(tradeRepository);
+    }
+
+    private Trade createTrade(TradeStatus status) {
+        Trade trade = new Trade();
+        trade.setTradeId(TRADE_ID);
+        trade.setListingId(LISTING_ID);
+        trade.setSellerId(SELLER_ID);
+        trade.setBuyerId(BUYER_ID);
+        trade.setEnergyAmount(new BigDecimal("10.00"));
+        trade.setClearingPrice(new BigDecimal("6.50"));
+        trade.setTradeStatus(status);
+        return trade;
+    }
+
+    @Test
+    @DisplayName("Should allow transition from MATCHED to TRANSFER")
+    void testMatchedToTransfer_succeeds() {
+        Trade trade = createTrade(TradeStatus.MATCHED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.TRANSFER);
+        assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.TRANSFER);
+    }
+
+    @Test
+    @DisplayName("Should allow transition from TRANSFER to SETTLED")
+    void testTransferToSettled_succeeds() {
+        Trade trade = createTrade(TradeStatus.TRANSFER);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
+        assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.SETTLED);
+    }
+
+    @Test
+    @DisplayName("Should allow direct transition from MATCHED to SETTLED (fast-path settlement)")
+    void testMatchedToSettled_succeeds() {
+        Trade trade = createTrade(TradeStatus.MATCHED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
+        assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.SETTLED);
+    }
+
+    @Test
+    @DisplayName("Should allow transition from MATCHED to CANCELLED")
+    void testMatchedToCancelled_succeeds() {
+        Trade trade = createTrade(TradeStatus.MATCHED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.CANCELLED);
+        assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.CANCELLED);
+    }
+
+    @Test
+    @DisplayName("Terminal state violation: Cannot modify SETTLED trade to CANCELLED")
+    void testSettledToCancelled_throwsInvalidTransition() {
+        Trade trade = createTrade(TradeStatus.SETTLED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+
+        assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.CANCELLED))
+                .isInstanceOf(InvalidTradeStateTransitionException.class)
+                .hasMessageContaining("cannot move from SETTLED to CANCELLED");
+    }
+
+    @Test
+    @DisplayName("Terminal state violation: Cannot modify SETTLED trade back to MATCHED")
+    void testSettledToMatched_throwsInvalidTransition() {
+        Trade trade = createTrade(TradeStatus.SETTLED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+
+        assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.MATCHED))
+                .isInstanceOf(InvalidTradeStateTransitionException.class)
+                .hasMessageContaining("cannot move from SETTLED to MATCHED");
+    }
+
+    @Test
+    @DisplayName("Terminal state violation: Cannot modify CANCELLED trade to SETTLED")
+    void testCancelledToSettled_throwsInvalidTransition() {
+        Trade trade = createTrade(TradeStatus.CANCELLED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+
+        assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED))
+                .isInstanceOf(InvalidTradeStateTransitionException.class)
+                .hasMessageContaining("cannot move from CANCELLED to SETTLED");
+    }
+
+    @Test
+    @DisplayName("Idempotent transition: setting same status succeeds")
+    void testIdempotentStatus_succeeds() {
+        Trade trade = createTrade(TradeStatus.SETTLED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
+        assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.SETTLED);
+    }
+}

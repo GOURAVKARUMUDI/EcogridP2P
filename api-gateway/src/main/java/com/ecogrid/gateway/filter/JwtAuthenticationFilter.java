@@ -37,7 +37,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/",
             "/api/auth/register",
             "/api/auth/login",
-            "/actuator/health"
+            "/actuator/health",
+            "/actuator/info"
     );
 
     private final JwtValidator jwtValidator;
@@ -53,7 +54,16 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         String path = request.getURI().getPath();
 
         if (isPublic(path)) {
-            return chain.filter(exchange);
+            // Defense-in-depth: Strip any client-supplied internal headers even on public endpoints
+            ServerHttpRequest sanitizedRequest = request.mutate()
+                    .headers(httpHeaders -> {
+                        httpHeaders.remove("X-Auth-User-Email");
+                        httpHeaders.remove("X-Auth-Role");
+                        httpHeaders.remove("X-Auth-Prosumer-Id");
+                        httpHeaders.remove("X-Internal-Token");
+                    })
+                    .build();
+            return chain.filter(exchange.mutate().request(sanitizedRequest).build());
         }
 
         String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
@@ -72,7 +82,14 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange, result.getErrorCode(), message);
         }
 
+        // Security boundary: strip any incoming untrusted headers and inject authenticated claims
         ServerHttpRequest mutatedRequest = request.mutate()
+                .headers(httpHeaders -> {
+                    httpHeaders.remove("X-Auth-User-Email");
+                    httpHeaders.remove("X-Auth-Role");
+                    httpHeaders.remove("X-Auth-Prosumer-Id");
+                    httpHeaders.remove("X-Internal-Token");
+                })
                 .header("X-Auth-User-Email", result.getSubject())
                 .header("X-Auth-Role", result.getRole() == null ? "" : result.getRole())
                 .header("X-Auth-Prosumer-Id", result.getProsumerId() == null ? "" : result.getProsumerId())
@@ -82,7 +99,10 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     }
 
     private boolean isPublic(String path) {
-        return PUBLIC_PATHS.stream().anyMatch(path::equalsIgnoreCase);
+        if (PUBLIC_PATHS.stream().anyMatch(path::equalsIgnoreCase)) {
+            return true;
+        }
+        return path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || path.equals("/swagger-ui.html");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String errorCode, String message) {

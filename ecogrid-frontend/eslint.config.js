@@ -8,7 +8,7 @@ export default [
   { ignores: ["dist", "node_modules"] },
   js.configs.recommended,
   {
-    files: ["**/*.{ts,tsx}"],
+    files: ["**/*.{js,mjs,cjs,ts,tsx}"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
@@ -20,6 +20,7 @@ export default [
         window: "readonly",
         document: "readonly",
         localStorage: "readonly",
+        globalThis: "readonly",
         navigator: "readonly",
         console: "readonly",
         setInterval: "readonly",

@@ -28,6 +28,10 @@ public class JwtValidator {
             throw new IllegalStateException(
                     "JWT secret is not configured. Set the JWT_SECRET environment variable.");
         }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalArgumentException(
+                    "JWT secret must be at least 256 bits (32 bytes) long for HS256 algorithm.");
+        }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -76,6 +80,9 @@ public class JwtValidator {
     }
 
     public ValidationResult validate(String token) {
+        if (!StringUtils.hasText(token)) {
+            return ValidationResult.fail("TOKEN_INVALID");
+        }
         try {
             Claims claims = Jwts.parser()
                     .verifyWith(signingKey)
@@ -83,11 +90,16 @@ public class JwtValidator {
                     .parseSignedClaims(token)
                     .getPayload();
 
+            String subject = claims.getSubject();
+            if (!StringUtils.hasText(subject)) {
+                return ValidationResult.fail("TOKEN_INVALID");
+            }
+
             String role = claims.get("role", String.class);
             Object prosumerIdClaim = claims.get("prosumerId");
             String prosumerId = prosumerIdClaim == null ? null : String.valueOf(prosumerIdClaim);
 
-            return ValidationResult.ok(claims.getSubject(), role, prosumerId);
+            return ValidationResult.ok(subject, role, prosumerId);
         } catch (ExpiredJwtException e) {
             return ValidationResult.fail("TOKEN_EXPIRED");
         } catch (JwtException | IllegalArgumentException e) {

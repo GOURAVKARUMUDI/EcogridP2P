@@ -81,6 +81,7 @@ class MatchingEngineTest {
         when(listingRepository.findByStatusAndPricePerUnitLessThanEqualOrderByPricePerUnitAsc(
                 ListingStatus.PARTIALLY_FILLED, new BigDecimal("7.00")))
                 .thenReturn(List.of());
+        when(listingRepository.findByIdWithLock(LISTING_1_ID)).thenReturn(java.util.Optional.of(sellerListing));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(invocation -> {
             Trade trade = invocation.getArgument(0);
             trade.setTradeId(TRADE_101_ID);
@@ -118,6 +119,7 @@ class MatchingEngineTest {
         when(listingRepository.findByStatusAndPricePerUnitLessThanEqualOrderByPricePerUnitAsc(
                 ListingStatus.PARTIALLY_FILLED, new BigDecimal("7.00")))
                 .thenReturn(List.of());
+        when(listingRepository.findByIdWithLock(LISTING_2_ID)).thenReturn(java.util.Optional.of(cheapListing));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         MatchRequest request = new MatchRequest();
@@ -141,6 +143,7 @@ class MatchingEngineTest {
         when(listingRepository.findByStatusAndPricePerUnitLessThanEqualOrderByPricePerUnitAsc(
                 ListingStatus.PARTIALLY_FILLED, new BigDecimal("7.00")))
                 .thenReturn(List.of());
+        when(listingRepository.findByIdWithLock(LISTING_1_ID)).thenReturn(java.util.Optional.of(smallListing));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         MatchRequest request = new MatchRequest();
