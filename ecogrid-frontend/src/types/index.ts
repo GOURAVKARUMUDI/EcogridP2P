@@ -1,0 +1,196 @@
+// Mirrors the DTOs exposed by each backend microservice through the API
+// Gateway. Kept as plain types (not generated) so the contract is easy to
+// read alongside docs/api-specification.md during a viva.
+
+export type Role = "ADMIN" | "PROSUMER" | "BUYER" | "OPERATOR";
+export type ProsumerStatus = "ACTIVE" | "SUSPENDED" | "DEACTIVATED";
+
+/** Roles a person can self-register as. ADMIN/OPERATOR are provisioned by an existing ADMIN. */
+export const SELF_REGISTERABLE_ROLES: Role[] = ["PROSUMER", "BUYER"];
+
+export interface Prosumer {
+  prosumerId: string | number;
+  name: string;
+  email: string;
+  gridNodeId: string;
+  role: Role;
+  status: ProsumerStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  tokenType: string;
+  expiresAt: string;
+  prosumer: Prosumer;
+}
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+  gridNodeId: string;
+  accountType: Role;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface UpdateProsumerPayload {
+  name: string;
+  gridNodeId: string;
+}
+
+export interface UpdateStatusPayload {
+  status: ProsumerStatus;
+}
+
+export type CreateUserPayload = RegisterPayload;
+
+export type AuditEventType =
+  | "LOGIN_SUCCESS"
+  | "LOGIN_FAILURE"
+  | "REGISTER"
+  | "USER_ACTIVATED"
+  | "USER_DEACTIVATED"
+  | "USER_CREATED_BY_ADMIN"
+  | "USER_DELETED_BY_ADMIN"
+  | "USER_UPDATED";
+
+export interface AuditLog {
+  auditId: string | number;
+  eventType: AuditEventType;
+  actorEmail: string | null;
+  actorProsumerId: string | number | null;
+  targetType: string | null;
+  targetId: string | null;
+  details: string | null;
+  createdAt: string;
+}
+
+export interface TelemetryReading {
+  readingId: string | number;
+  prosumerId: string | number;
+  energyGenerated: number;
+  energyConsumed: number;
+  netSurplus: number;
+  recordedAt: string;
+}
+
+export interface TelemetrySubmitPayload {
+  prosumerId: string | number;
+  energyGenerated: number;
+  energyConsumed: number;
+}
+
+export type ListingStatus = "ACTIVE" | "PARTIALLY_FILLED" | "FILLED" | "CANCELLED";
+
+export interface Listing {
+  listingId: string | number;
+  sellerId: string | number;
+  energyAmount: number;
+  availableAmount: number;
+  pricePerUnit: number;
+  status: ListingStatus;
+  createdAt: string;
+}
+
+export interface CreateListingPayload {
+  sellerId: string | number;
+  energyAmount: number;
+  pricePerUnit: number;
+}
+
+export type TradeStatus = "MATCHED" | "TRANSFER" | "SETTLED" | "CANCELLED";
+
+export interface Trade {
+  tradeId: string | number;
+  listingId: string | number;
+  sellerId: string | number;
+  buyerId: string | number;
+  energyAmount: number;
+  clearingPrice: number;
+  tradeStatus: TradeStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MatchPayload {
+  buyerId: string | number;
+  energyAmount: number;
+  maxPrice: number;
+}
+
+export type SettlementStatus = "PENDING" | "SETTLED" | "FAILED";
+
+export interface Settlement {
+  settlementId: string | number;
+  tradeId: string | number;
+  transferAmount: number;
+  settlementStatus: SettlementStatus;
+  transactionHash: string;
+  completedAt: string;
+}
+
+export interface SettlementPayload {
+  tradeId: string | number;
+  transferAmount: number;
+}
+
+export interface VerifyResult {
+  settlementId: string | number;
+  verified: boolean;
+  storedHash: string;
+  recomputedHash: string;
+}
+
+export interface ApiErrorBody {
+  timestamp: string;
+  status: number;
+  error: string;
+  message: string;
+  path: string;
+}
+
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+}
+
+/** Live per-instance health as reported by the Gateway's Eureka + actuator probe (ADMIN/OPERATOR only). */
+export interface ServiceHealthEntry {
+  serviceName: string;
+  instanceId: string;
+  uri: string;
+  status: "UP" | "DOWN";
+  responseTimeMs: number;
+  checkedAt: string;
+}
+
+export interface ServiceHealthSummary {
+  checkedAt: string;
+  upCount: number;
+  downCount: number;
+  services: ServiceHealthEntry[];
+}
+
+/** Derived (not a separate backend entity) grid-node status used across the Admin/Operator consoles. */
+export type GridNodeStatus = "ONLINE" | "WARNING" | "OFFLINE";
+
+export interface GridNodeSummary {
+  gridNodeId: string;
+  ownerProsumerId: string | number;
+  ownerName: string;
+  ownerRole: Role;
+  ownerStatus: ProsumerStatus;
+  status: GridNodeStatus;
+  lastReadingAt: string | null;
+  lastGenerated: number | null;
+  lastConsumed: number | null;
+}

@@ -1,0 +1,60 @@
+server:
+  port: ${PORT:8084}
+
+spring:
+  application:
+    name: settlement-service
+  datasource:
+    url: ${SUPABASE_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:ecogrid_p2p}}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+    open-in-view: false
+  flyway:
+    enabled: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:${EUREKA_URI:http://localhost:8761/eureka}}
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+ecogrid:
+  internal:
+    # Shared secret proving a call to another service's internal endpoint
+    # (e.g. PATCH /api/matching/trades/{id}/status → SETTLED) genuinely
+    # originated from a trusted EcoGrid service, not an external caller —
+    # see MatchingServiceClient / matching-service's AccessGuard.
+    token: ${INTERNAL_SERVICE_TOKEN:dev-only-internal-token-change-me}
+
+logging:
+  level:
+    com.ecogrid.settlement: INFO

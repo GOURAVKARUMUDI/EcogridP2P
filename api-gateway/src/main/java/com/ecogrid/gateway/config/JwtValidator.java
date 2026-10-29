@@ -1,0 +1,97 @@
+package com.ecogrid.gateway.config;
+
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.util.StringUtils;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Stateless JWT verification used by the Gateway's authentication filter.
+ *
+ * The Gateway does NOT issue tokens (that is prosumer-service's job) — it only
+ * verifies signature integrity and expiry using the shared {@code JWT_SECRET}.
+ * This keeps every request's auth check local to the Gateway (no network call
+ * back to prosumer-service per request), which is a deliberate availability
+ * and latency trade-off documented in docs/security.md.
+ */
+public class JwtValidator {
+
+    private final SecretKey signingKey;
+
+    public JwtValidator(String secret) {
+        if (!StringUtils.hasText(secret)) {
+            throw new IllegalStateException(
+                    "JWT secret is not configured. Set the JWT_SECRET environment variable.");
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static final class ValidationResult {
+        private final boolean valid;
+        private final String subject;
+        private final String role;
+        private final String prosumerId;
+        private final String errorCode;
+
+        private ValidationResult(boolean valid, String subject, String role, String prosumerId, String errorCode) {
+            this.valid = valid;
+            this.subject = subject;
+            this.role = role;
+            this.prosumerId = prosumerId;
+            this.errorCode = errorCode;
+        }
+
+        static ValidationResult ok(String subject, String role, String prosumerId) {
+            return new ValidationResult(true, subject, role, prosumerId, null);
+        }
+
+        static ValidationResult fail(String errorCode) {
+            return new ValidationResult(false, null, null, null, errorCode);
+        }
+
+        public boolean isValid() {
+            return valid;
+        }
+
+        public String getSubject() {
+            return subject;
+        }
+
+        public String getRole() {
+            return role;
+        }
+
+        public String getProsumerId() {
+            return prosumerId;
+        }
+
+        public String getErrorCode() {
+            return errorCode;
+        }
+    }
+
+    public ValidationResult validate(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(signingKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            String role = claims.get("role", String.class);
+            Object prosumerIdClaim = claims.get("prosumerId");
+            String prosumerId = prosumerIdClaim == null ? null : String.valueOf(prosumerIdClaim);
+
+            return ValidationResult.ok(claims.getSubject(), role, prosumerId);
+        } catch (ExpiredJwtException e) {
+            return ValidationResult.fail("TOKEN_EXPIRED");
+        } catch (JwtException | IllegalArgumentException e) {
+            return ValidationResult.fail("TOKEN_INVALID");
+        }
+    }
+}

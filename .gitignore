@@ -1,0 +1,42 @@
+# Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/
+!**/src/main/**
+!**/src/test/**
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+*.log
+hs_err_pid*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env / secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Node / frontend
+ecogrid-frontend/node_modules/
+ecogrid-frontend/dist/
+ecogrid-frontend/.vite/
+ecogrid-frontend/*.local
+npm-debug.log*
+
+# Database
+*.mv.db
+*.trace.db
+
+# Docker
+docker/pgdata/

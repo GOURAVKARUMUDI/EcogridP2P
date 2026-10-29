@@ -1,0 +1,24 @@
+# Multi-stage build — run from the repository ROOT as build context:
+#   docker build -f telemetry-service/Dockerfile -t ecogrid/telemetry-service .
+# (docker-compose.yml does this automatically)
+
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /workspace
+COPY pom.xml .
+COPY eureka-server/pom.xml eureka-server/pom.xml
+COPY api-gateway/pom.xml api-gateway/pom.xml
+COPY prosumer-service/pom.xml prosumer-service/pom.xml
+COPY telemetry-service/pom.xml telemetry-service/pom.xml
+COPY matching-service/pom.xml matching-service/pom.xml
+COPY settlement-service/pom.xml settlement-service/pom.xml
+RUN mvn -q -N install
+COPY telemetry-service/src telemetry-service/src
+RUN mvn -q -pl telemetry-service -am clean package -DskipTests
+
+FROM eclipse-temurin:17-jre-jammy
+WORKDIR /app
+RUN useradd --system --create-home appuser
+COPY --from=build /workspace/telemetry-service/target/*.jar app.jar
+USER appuser
+EXPOSE 8082
+ENTRYPOINT ["java", "-jar", "app.jar"]

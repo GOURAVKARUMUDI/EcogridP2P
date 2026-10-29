@@ -1,0 +1,23 @@
+# Render deployment profile (SPRING_PROFILES_ACTIVE=cloud). Unlike the
+# `docker` profile, which builds a JDBC URL from discrete POSTGRES_HOST /
+# POSTGRES_PORT vars, a managed Postgres provider (Neon, Supabase) hands you
+# one connection string. Copy its "JDBC" connection-string variant (both
+# providers offer one in their dashboard) — it already starts with
+# `jdbc:postgresql://` and embeds the username/password/sslmode — into the
+# DATABASE_URL env var and this profile uses it directly.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    driver-class-name: org.postgresql.Driver
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration,classpath:db/seed
+  h2:
+    console:
+      enabled: false

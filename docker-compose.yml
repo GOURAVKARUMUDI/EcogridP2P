@@ -1,0 +1,171 @@
+version: "3.9"
+
+# EcoGrid P2P — full stack: PostgreSQL, Eureka, API Gateway, and the four
+# business microservices. Run: `cp .env.example .env` (fill in real values)
+# then `docker compose up --build`. See docs/deployment.md for details.
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecogrid-postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-ecogrid}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change_me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-ecogrid}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecogrid-net
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    container_name: ecogrid-eureka
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecogrid-net
+
+  prosumer-service:
+    build:
+      context: .
+      dockerfile: prosumer-service/Dockerfile
+    container_name: ecogrid-prosumer-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecogrid-net
+
+  telemetry-service:
+    build:
+      context: .
+      dockerfile: telemetry-service/Dockerfile
+    container_name: ecogrid-telemetry-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecogrid-net
+
+  matching-service:
+    build:
+      context: .
+      dockerfile: matching-service/Dockerfile
+    container_name: ecogrid-matching-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecogrid-net
+
+  settlement-service:
+    build:
+      context: .
+      dockerfile: settlement-service/Dockerfile
+    container_name: ecogrid-settlement-service
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:-change_me}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-dev-only-internal-token-change-me}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - ecogrid-net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: ecogrid-api-gateway
+    environment:
+      EUREKA_URI: http://eureka-server:8761/eureka
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:4173}
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      prosumer-service:
+        condition: service_started
+      telemetry-service:
+        condition: service_started
+      matching-service:
+        condition: service_started
+      settlement-service:
+        condition: service_started
+    networks:
+      - ecogrid-net
+
+  ecogrid-frontend:
+    build:
+      context: ./ecogrid-frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+    container_name: ecogrid-frontend
+    ports:
+      - "4173:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - ecogrid-net
+
+networks:
+  ecogrid-net:
+    driver: bridge
+
+volumes:
+  pgdata:
