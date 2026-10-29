@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
  * that do not require a JWT. FR-01 (registration), FR-02 (login/JWT issuance).
  */
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping({"/api/auth", "/api/prosumers/auth"})
 @Tag(name = "Authentication", description = "Registration and login — issues JWTs")
 public class AuthController {
 

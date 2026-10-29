@@ -37,6 +37,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/",
             "/api/auth/register",
             "/api/auth/login",
+            "/api/prosumers/auth/register",
+            "/api/prosumers/auth/login",
             "/actuator/health",
             "/actuator/info"
     );

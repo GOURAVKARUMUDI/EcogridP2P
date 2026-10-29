@@ -7,9 +7,7 @@ import com.ecogrid.settlement.dto.SettlementResponse;
 import com.ecogrid.settlement.dto.VerifyResponse;
 import com.ecogrid.settlement.entity.SettlementStatus;
 import com.ecogrid.settlement.exception.SettlementConflictException;
-import com.ecogrid.settlement.repository.SettlementRepository;
 import com.ecogrid.settlement.security.ForbiddenException;
-import com.ecogrid.settlement.util.TransactionHashGenerator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,12 +43,6 @@ class CrossServiceTradingIntegrationTest {
 
     @Autowired
     private SettlementService settlementService;
-
-    @Autowired
-    private SettlementRepository settlementRepository;
-
-    @Autowired
-    private TransactionHashGenerator hashGenerator;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;

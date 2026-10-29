@@ -28,11 +28,19 @@ public class VerifyResponse {
         return verified;
     }
 
+    public boolean isValid() {
+        return verified;
+    }
+
     public String getStoredHash() {
         return storedHash;
     }
 
     public String getRecomputedHash() {
+        return recomputedHash;
+    }
+
+    public String getComputedHash() {
         return recomputedHash;
     }
 }

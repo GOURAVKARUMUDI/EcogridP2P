@@ -140,3 +140,4 @@ class TradeStateTransitionTest {
         assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.SETTLED);
     }
 }
+

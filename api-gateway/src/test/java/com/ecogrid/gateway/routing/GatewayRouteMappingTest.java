@@ -59,3 +59,4 @@ class GatewayRouteMappingTest {
         assertThat(responseTraceId).isEqualTo(clientTraceId);
     }
 }
+

@@ -50,11 +50,11 @@ public class JwtValidator {
             this.errorCode = errorCode;
         }
 
-        static ValidationResult ok(String subject, String role, String prosumerId) {
+        public static ValidationResult ok(String subject, String role, String prosumerId) {
             return new ValidationResult(true, subject, role, prosumerId, null);
         }
 
-        static ValidationResult fail(String errorCode) {
+        public static ValidationResult fail(String errorCode) {
             return new ValidationResult(false, null, null, null, errorCode);
         }
 

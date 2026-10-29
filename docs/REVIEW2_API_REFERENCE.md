@@ -26,11 +26,11 @@
 
 ---
 
-## 2. Prosumer Service (`/api/prosumers/**`)
+## 2. Authentication & Prosumer Service (`/api/auth/**`, `/api/prosumers/**`)
 
 ### 2.1 Register New Account
 - **Method:** `POST`
-- **Route:** `/api/prosumers/auth/register`
+- **Route:** `/api/auth/register` *(or `/api/prosumers/auth/register`)*
 - **Access:** Public (Restricted to `PROSUMER` and `BUYER` roles; self-registration as `ADMIN` or `OPERATOR` returns HTTP 400).
 - **Request Body:**
 ```json
@@ -56,7 +56,7 @@
 
 ### 2.2 User Login
 - **Method:** `POST`
-- **Route:** `/api/prosumers/auth/login`
+- **Route:** `/api/auth/login` *(or `/api/prosumers/auth/login`)*
 - **Access:** Public
 - **Request Body:**
 ```json
@@ -280,3 +280,4 @@
   "storedHash": "a6d3bf8e414ca2b0124707df194b6d5102f8319e34dc387431f41508db289947"
 }
 ```
+

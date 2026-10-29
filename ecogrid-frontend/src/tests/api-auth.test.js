@@ -103,3 +103,4 @@ describe("Frontend API Client & Token Management", () => {
     assert.strictEqual(normalized.message, "Could not reach the API Gateway. Is the backend running?");
   });
 });
+

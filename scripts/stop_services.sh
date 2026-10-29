@@ -29,3 +29,4 @@ for PORT in "${PORTS[@]}"; do
 done
 
 echo "[OK] All EcoGrid microservices stopped."
+

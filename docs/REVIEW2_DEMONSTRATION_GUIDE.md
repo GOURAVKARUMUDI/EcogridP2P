@@ -115,7 +115,7 @@ Expected response:
 
 #### 2.1 Prosumer (Seller) Registration
 ```bash
-curl -s -X POST http://localhost:8080/api/prosumers/auth/register \
+curl -s -X POST http://localhost:8080/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Dr. Sarah Chen (Solar)",
@@ -126,6 +126,8 @@ curl -s -X POST http://localhost:8080/api/prosumers/auth/register \
     "location": "Rooftop Zone 4A"
   }' | jq .
 ```
+*(Note: `/api/prosumers/auth/register` is also routed identically)*
+
 Expected response (HTTP 201 Created):
 ```json
 {
@@ -140,7 +142,7 @@ Expected response (HTTP 201 Created):
 
 #### 2.2 Buyer Registration
 ```bash
-curl -s -X POST http://localhost:8080/api/prosumers/auth/register \
+curl -s -X POST http://localhost:8080/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Marcus Vance (EV Hub)",
@@ -151,6 +153,8 @@ curl -s -X POST http://localhost:8080/api/prosumers/auth/register \
     "location": "Commercial Park B"
   }' | jq .
 ```
+*(Note: `/api/prosumers/auth/register` is also routed identically)*
+
 Expected response (HTTP 201 Created):
 ```json
 {
@@ -166,7 +170,7 @@ Expected response (HTTP 201 Created):
 #### 2.3 Security Negative Test: Privilege Escalation Prevention
 Attempt to register directly with role `ADMIN`:
 ```bash
-curl -s -X POST http://localhost:8080/api/prosumers/auth/register \
+curl -s -X POST http://localhost:8080/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{
     "name": "Attacker",
@@ -406,3 +410,4 @@ When the evaluation session is complete, cleanly stop all background services:
 ```bash
 ./scripts/stop_services.sh
 ```
+

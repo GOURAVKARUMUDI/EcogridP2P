@@ -15,3 +15,4 @@ public class InvalidTradeStateTransitionException extends RuntimeException {
         super(message);
     }
 }
+

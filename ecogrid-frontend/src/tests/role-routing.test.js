@@ -59,3 +59,4 @@ describe("Frontend Role-Based Navigation & Route Guards", () => {
     assert.strictEqual(isAuthorized(undefined, ["ADMIN"]), false);
   });
 });
+

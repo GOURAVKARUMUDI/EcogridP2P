@@ -105,3 +105,4 @@ describe("Frontend Domain & Input Validation", () => {
     assert.strictEqual(partialTrade.transferAmount, 18.00);
   });
 });
+

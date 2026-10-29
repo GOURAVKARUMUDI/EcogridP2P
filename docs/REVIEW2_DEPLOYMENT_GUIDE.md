@@ -192,3 +192,4 @@ For production or cloud evaluation:
   - `VITE_API_URL`: `https://api-gateway-ecogrid.onrender.com`
 - Build command: `npm run build`
 - Output directory: `dist`
+

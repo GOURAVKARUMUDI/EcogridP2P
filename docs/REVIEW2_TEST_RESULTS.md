@@ -204,3 +204,4 @@ npm run build
 # 5. Execute 16-step End-to-End Acceptance Scenario
 python3 scripts/e2e_acceptance_scenario.py
 ```
+

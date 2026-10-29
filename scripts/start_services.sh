@@ -65,3 +65,4 @@ echo "   - Telemetry Service:  http://localhost:8082"
 echo "   - Matching Service:   http://localhost:8083"
 echo "   - Settlement Service: http://localhost:8084"
 echo "=========================================================="
+

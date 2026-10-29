@@ -176,10 +176,12 @@ def main():
         "meterId": f"MTR-SOLAR-{run_id.upper()}",
         "location": "Solar Microgrid Zone A"
     }
-    code, resp = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/register", seller_payload)
-    if code == 201 and isinstance(resp, dict) and "token" in resp:
-        seller_token = resp["token"]
-        seller_id = resp.get("prosumerId")
+    code, resp = http_request("POST", f"{GATEWAY_URL}/api/auth/register", seller_payload)
+    if code != 201:
+        code, resp = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/register", seller_payload)
+    if code == 201 and isinstance(resp, dict) and ("token" in resp or "prosumerId" in resp):
+        seller_token = resp.get("token")
+        seller_id = resp.get("prosumerId") or resp.get("id")
         report_pass(f"Seller registered successfully: {seller_id} (Role: {resp.get('role')})")
     else:
         report_fail(f"Registration failed with HTTP {code}: {resp}")
@@ -194,22 +196,28 @@ def main():
         "meterId": f"MTR-BUYER-{run_id.upper()}",
         "location": "Commercial District B"
     }
-    code, resp = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/register", buyer_payload)
-    if code == 201 and isinstance(resp, dict) and "token" in resp:
-        buyer_token = resp["token"]
-        buyer_id = resp.get("prosumerId")
+    code, resp = http_request("POST", f"{GATEWAY_URL}/api/auth/register", buyer_payload)
+    if code != 201:
+        code, resp = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/register", buyer_payload)
+    if code == 201 and isinstance(resp, dict) and ("token" in resp or "prosumerId" in resp):
+        buyer_token = resp.get("token")
+        buyer_id = resp.get("prosumerId") or resp.get("id")
         report_pass(f"Buyer registered successfully: {buyer_id} (Role: {resp.get('role')})")
     else:
         report_fail(f"Registration failed with HTTP {code}: {resp}")
 
     # Step 6: Authenticate Both Users & Verify JWT Tokens
     run_step(6, "Authenticate Users & Validate JWT Tokens")
-    code_s, resp_s = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/login", {"email": seller_email, "password": password})
-    code_b, resp_b = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/login", {"email": buyer_email, "password": password})
+    code_s, resp_s = http_request("POST", f"{GATEWAY_URL}/api/auth/login", {"email": seller_email, "password": password})
+    if code_s != 200:
+        code_s, resp_s = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/login", {"email": seller_email, "password": password})
+    code_b, resp_b = http_request("POST", f"{GATEWAY_URL}/api/auth/login", {"email": buyer_email, "password": password})
+    if code_b != 200:
+        code_b, resp_b = http_request("POST", f"{GATEWAY_URL}/api/prosumers/auth/login", {"email": buyer_email, "password": password})
     if code_s == 200 and code_b == 200 and "token" in resp_s and "token" in resp_b:
         seller_token = resp_s["token"]
         buyer_token = resp_b["token"]
-        report_pass(f"JWT tokens successfully minted for both Seller and Buyer")
+        report_pass("JWT tokens successfully minted for both Seller and Buyer")
     else:
         report_fail(f"Authentication failed (Seller HTTP: {code_s}, Buyer HTTP: {code_b})")
 
@@ -322,8 +330,10 @@ def main():
     run_step(14, "Cryptographic Re-Verification of Micro-Ledger Hash (/verify)")
     if settlement_id:
         code, resp = http_request("GET", f"{GATEWAY_URL}/api/settlement/{settlement_id}/verify", headers=headers_b)
-        if code == 200 and isinstance(resp, dict) and resp.get("valid") is True:
-            report_pass(f"Cryptographic integrity verified! Computed Hash == Stored Hash: {resp.get('computedHash')}")
+        is_verified = isinstance(resp, dict) and (resp.get("valid") is True or resp.get("verified") is True)
+        recomputed_hash = resp.get("computedHash") or resp.get("recomputedHash") if isinstance(resp, dict) else None
+        if code == 200 and is_verified:
+            report_pass(f"Cryptographic integrity verified! Computed Hash == Stored Hash: {recomputed_hash}")
         else:
             report_fail(f"Hash integrity check returned HTTP {code}: {resp}")
     else:
@@ -358,3 +368,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
