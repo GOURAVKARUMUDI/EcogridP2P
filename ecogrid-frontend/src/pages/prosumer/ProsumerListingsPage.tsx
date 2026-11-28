@@ -1,4 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import type { NormalizedApiError } from "@/services/api";
+import type { Listing } from "@/types";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Store, Info, Send } from "lucide-react";
@@ -16,16 +20,30 @@ import { formatEnergy, formatDateTime, formatPricePerUnit } from "@/utils/format
 
 export default function ProsumerListingsPage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
-  const listingsQuery = useApiQuery(() => matchingService.listings(), []);
+  const listingsQuery = useApiQuery(() => matchingService.sellerListings(prosumerId), [prosumerId]);
   const myListings = useMemo(
-    () =>
-      (listingsQuery.data ?? [])
-        .filter((l) => l.sellerId === prosumerId)
-        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [listingsQuery.data, prosumerId]
+    () => [...(listingsQuery.data ?? [])].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [listingsQuery.data]
   );
+  const [pendingCancel, setPendingCancel] = useState<Listing | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  async function confirmCancel() {
+    if (!pendingCancel) return;
+    setCancelling(true);
+    try {
+      await matchingService.cancelListing(pendingCancel.listingId);
+      toast.success("Listing withdrawn");
+      setPendingCancel(null);
+      listingsQuery.refetch();
+    } catch (err) {
+      toast.error((err as NormalizedApiError).message || "Could not withdraw listing");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   return (
     <RoleShell title="My Listings">
@@ -52,8 +70,7 @@ export default function ProsumerListingsPage() {
               </CardTitle>
               <CardDescription className="flex items-start gap-1.5">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Only active/partially-filled listings are shown — the backend's public listings endpoint doesn't
-                return filled or cancelled history.
+                All your listings, including filled and withdrawn ones. Withdrawing keeps the record for trade history.
               </CardDescription>
             </div>
           </CardHeader>
@@ -88,6 +105,7 @@ export default function ProsumerListingsPage() {
                       <th className="px-5 py-3 font-medium">Price/kWh</th>
                       <th className="px-5 py-3 font-medium">Status</th>
                       <th className="px-5 py-3 font-medium">Created</th>
+                      <th className="px-5 py-3 font-medium"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -98,12 +116,19 @@ export default function ProsumerListingsPage() {
                         animate={{ opacity: 1 }}
                         className="border-b border-graphite-50 last:border-0 dark:border-graphite-800/60"
                       >
-                        <td className="px-5 py-3 font-medium text-graphite-900 dark:text-graphite-100">#{l.listingId}</td>
+                        <td className="px-5 py-3 font-medium text-graphite-900 dark:text-graphite-100">#{String(l.listingId).slice(0, 8)}</td>
                         <td className="px-5 py-3 text-graphite-600 dark:text-graphite-300">{formatEnergy(l.energyAmount)}</td>
                         <td className="px-5 py-3 text-graphite-600 dark:text-graphite-300">{formatEnergy(l.availableAmount)}</td>
                         <td className="px-5 py-3 text-graphite-600 dark:text-graphite-300">{formatPricePerUnit(l.pricePerUnit)}</td>
                         <td className="px-5 py-3"><ListingStatusBadge status={l.status} /></td>
                         <td className="px-5 py-3 text-graphite-500 dark:text-graphite-400">{formatDateTime(l.createdAt)}</td>
+                        <td className="px-5 py-3 text-right">
+                          {(l.status === "ACTIVE" || l.status === "PARTIALLY_FILLED") && (
+                            <Button size="sm" variant="outline" onClick={() => setPendingCancel(l)}>
+                              Withdraw
+                            </Button>
+                          )}
+                        </td>
                       </motion.tr>
                     ))}
                   </tbody>
@@ -113,6 +138,19 @@ export default function ProsumerListingsPage() {
           </CardContent>
         </Card>
       </div>
+      <ConfirmDialog
+        open={pendingCancel !== null}
+        onClose={() => setPendingCancel(null)}
+        onConfirm={confirmCancel}
+        loading={cancelling}
+        title="Withdraw listing?"
+        description={
+          pendingCancel
+            ? `The unsold ${pendingCancel.availableAmount} kWh will be removed from the marketplace. Trades already matched are not affected.`
+            : ""
+        }
+        confirmLabel="Withdraw listing"
+      />
     </RoleShell>
   );
 }

@@ -137,7 +137,6 @@ export interface Settlement {
 
 export interface SettlementPayload {
   tradeId: string | number;
-  transferAmount: number;
 }
 
 export interface VerifyResult {
@@ -193,4 +192,27 @@ export interface GridNodeSummary {
   lastReadingAt: string | null;
   lastGenerated: number | null;
   lastConsumed: number | null;
+}
+
+/** Simulated wallet — demo INR balance, no real payment account. */
+export interface Wallet {
+  walletId: string;
+  ownerId: string;
+  balance: number;
+  currency: string;
+  simulated: boolean;
+  updatedAt: string;
+}
+
+export type WalletTransactionType = "DEPOSIT" | "DEBIT" | "CREDIT";
+
+export interface WalletTransaction {
+  transactionId: string;
+  type: WalletTransactionType;
+  amount: number;
+  balanceAfter: number;
+  tradeId: string | null;
+  settlementId: string | null;
+  description: string | null;
+  createdAt: string;
 }

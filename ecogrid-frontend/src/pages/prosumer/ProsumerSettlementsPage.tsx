@@ -15,11 +15,12 @@ import { formatCurrency, formatDateTime, truncateHash } from "@/utils/format";
 import type { Settlement, VerifyResult } from "@/types";
 import type { NormalizedApiError } from "@/services/api";
 
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export default function ProsumerSettlementsPage() {
   const [searchParams] = useSearchParams();
   const [tradeId, setTradeId] = useState(searchParams.get("tradeId") ?? "");
-  const [transferAmount, setTransferAmount] = useState("");
-  const [errors, setErrors] = useState<{ tradeId?: string; transferAmount?: string; form?: string }>({});
+  const [errors, setErrors] = useState<{ tradeId?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const [records, setRecords] = useState<Settlement[]>([]);
   const [activeSettlement, setActiveSettlement] = useState<Settlement | null>(null);
@@ -32,7 +33,7 @@ export default function ProsumerSettlementsPage() {
     if (!fromQuery) return;
     setLookupLoading(true);
     settlementService
-      .getByTradeId(Number(fromQuery))
+      .getByTradeId(fromQuery)
       .then((existing) => {
         if (existing) {
           setActiveSettlement(existing);
@@ -45,10 +46,7 @@ export default function ProsumerSettlementsPage() {
 
   function validate(): boolean {
     const next: typeof errors = {};
-    const id = Number(tradeId);
-    const amount = Number(transferAmount);
-    if (!tradeId || Number.isNaN(id) || id <= 0) next.tradeId = "Enter a valid trade ID";
-    if (!transferAmount || Number.isNaN(amount) || amount <= 0) next.transferAmount = "Enter a positive transfer amount (₹)";
+    if (!UUID_PATTERN.test(tradeId.trim())) next.tradeId = "Enter a valid trade ID";
     setErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -59,7 +57,7 @@ export default function ProsumerSettlementsPage() {
     setSubmitting(true);
     setVerifyResult(null);
     try {
-      const trade = await matchingService.tradeById(Number(tradeId));
+      const trade = await matchingService.tradeById(tradeId.trim());
       if (trade.tradeStatus !== "TRANSFER" && trade.tradeStatus !== "SETTLED") {
         setErrors({
           form: `Trade #${trade.tradeId} is still ${trade.tradeStatus.toLowerCase()} — mark the energy transfer complete on the Trades page first.`,
@@ -67,11 +65,10 @@ export default function ProsumerSettlementsPage() {
         setSubmitting(false);
         return;
       }
-      const settlement = await settlementService.settle({ tradeId: Number(tradeId), transferAmount: Number(transferAmount) });
+      const settlement = await settlementService.settle({ tradeId: tradeId.trim() });
       setActiveSettlement(settlement);
       setRecords((prev) => [settlement, ...prev.filter((r) => r.settlementId !== settlement.settlementId)]);
       toast.success("Settlement recorded — transaction hash generated");
-      setTransferAmount("");
       setErrors({});
     } catch (err) {
       const apiError = err as NormalizedApiError;
@@ -117,7 +114,7 @@ export default function ProsumerSettlementsPage() {
             <CardHeader>
               <div>
                 <CardTitle>Settle a trade</CardTitle>
-                <CardDescription>Enter a trade in TRANSFER status to record its settlement</CardDescription>
+                <CardDescription>Enter a trade in TRANSFER status. The amount is calculated as energy × clearing price.</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -126,28 +123,13 @@ export default function ProsumerSettlementsPage() {
                   <Label htmlFor="tradeId">Trade ID</Label>
                   <Input
                     id="tradeId"
-                    type="number"
-                    min="1"
+                    type="text"
                     value={tradeId}
                     onChange={(e) => setTradeId(e.target.value)}
                     error={errors.tradeId}
-                    placeholder="e.g. 42"
+                    placeholder="e.g. 3f2b8c1e-9a4d-4e6f-b1c2-7d8e9f0a1b2c"
                   />
                   <FieldError>{errors.tradeId}</FieldError>
-                </div>
-                <div>
-                  <Label htmlFor="transferAmount">Transfer amount (₹)</Label>
-                  <Input
-                    id="transferAmount"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={transferAmount}
-                    onChange={(e) => setTransferAmount(e.target.value)}
-                    error={errors.transferAmount}
-                    placeholder="e.g. 65.00"
-                  />
-                  <FieldError>{errors.transferAmount}</FieldError>
                 </div>
                 <FieldError>{errors.form}</FieldError>
                 <Button type="submit" className="w-full" loading={submitting}>
@@ -158,7 +140,7 @@ export default function ProsumerSettlementsPage() {
 
               <div className="flex items-start gap-2 rounded-lg border border-graphite-100 bg-graphite-50 p-3 text-xs text-graphite-500 dark:border-graphite-800 dark:bg-graphite-800/60 dark:text-graphite-400">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Settling calls the Settlement service, which records the transfer and computes a SHA-256 hash over
+                Settling charges the buyer's simulated wallet (kWh × price) and pays the seller. The Settlement service records the transfer and computes a SHA-256 hash over
                 the trade and transfer details — a cross-service integrity check independent of the Matching
                 service's own trade record.
               </div>

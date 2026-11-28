@@ -42,6 +42,7 @@ import BuyerTransactionsPage from "@/pages/buyer/BuyerTransactionsPage";
 import BuyerProfilePage from "@/pages/buyer/BuyerProfilePage";
 
 // Operator (OPERATOR only) — live grid control room.
+import WalletPage from "@/pages/shared/WalletPage";
 import OperatorOperationsPage from "@/pages/operator/OperatorOperationsPage";
 import OperatorGridNodesPage from "@/pages/operator/OperatorGridNodesPage";
 import OperatorTelemetryPage from "@/pages/operator/OperatorTelemetryPage";
@@ -93,6 +94,7 @@ export default function App() {
         <Route path="/prosumer/listings" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerListingsPage /></ProtectedRoute>} />
         <Route path="/prosumer/trades" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerTradesPage /></ProtectedRoute>} />
         <Route path="/prosumer/settlements" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerSettlementsPage /></ProtectedRoute>} />
+        <Route path="/prosumer/wallet" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><WalletPage /></ProtectedRoute>} />
         <Route path="/prosumer/grid-node" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerGridNodePage /></ProtectedRoute>} />
         <Route path="/prosumer/profile" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerProfilePage /></ProtectedRoute>} />
 
@@ -103,6 +105,7 @@ export default function App() {
         <Route path="/buyer/trades" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerTradesPage /></ProtectedRoute>} />
         <Route path="/buyer/usage" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerUsagePage /></ProtectedRoute>} />
         <Route path="/buyer/transactions" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerTransactionsPage /></ProtectedRoute>} />
+        <Route path="/buyer/wallet" element={<ProtectedRoute allowedRoles={["BUYER"]}><WalletPage /></ProtectedRoute>} />
         <Route path="/buyer/profile" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerProfilePage /></ProtectedRoute>} />
 
         {/* OPERATOR — /operator/* */}

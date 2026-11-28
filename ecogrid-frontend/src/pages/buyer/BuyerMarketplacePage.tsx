@@ -26,7 +26,7 @@ type SortKey = "price-asc" | "price-desc" | "newest" | "amount-desc";
 
 export default function BuyerMarketplacePage() {
   const { prosumer } = useAuth();
-  const buyerId = prosumer!.prosumerId;
+  const buyerId = prosumer?.prosumerId ?? 0;
   const navigate = useNavigate();
 
   const listingsQuery = useApiQuery(() => matchingService.listings(), []);
@@ -232,9 +232,12 @@ function BuyDialog({
   const [maxPrice, setMaxPrice] = useState("");
   const [errors, setErrors] = useState<{ amount?: string; maxPrice?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+  // One key per opened order: retrying the same submit returns the same trade, never a second one.
+  const [orderKey, setOrderKey] = useState(() => crypto.randomUUID());
 
   useEffect(() => {
     if (listing) {
+      setOrderKey(crypto.randomUUID());
       setAmount(String(listing.availableAmount));
       setMaxPrice(String(listing.pricePerUnit));
       setErrors({});
@@ -257,8 +260,9 @@ function BuyDialog({
     if (!validate()) return;
     setSubmitting(true);
     try {
-      const trade = await matchingService.match({ buyerId, energyAmount: Number(amount), maxPrice: Number(maxPrice) });
+      const trade = await matchingService.match({ buyerId, energyAmount: Number(amount), maxPrice: Number(maxPrice) }, orderKey);
       onTraded(trade.tradeId);
+      setOrderKey(crypto.randomUUID());
       setAmount("");
       setMaxPrice("");
     } catch (err) {

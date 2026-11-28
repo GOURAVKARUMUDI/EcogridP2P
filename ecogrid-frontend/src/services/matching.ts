@@ -8,14 +8,37 @@ export const matchingService = {
     return data;
   },
 
+  /** Open listings (ACTIVE and PARTIALLY_FILLED), cheapest first. */
   async listings(): Promise<Listing[]> {
     const { data } = await api.get<Listing[]>("/api/matching/listings");
     return data;
   },
 
-  /** BUYER/PROSUMER (own buyerId) or ADMIN. */
-  async match(payload: MatchPayload): Promise<Trade> {
-    const { data } = await api.post<Trade>("/api/matching/match", payload);
+  /** Every listing a seller published, any status (own sellerId, or ADMIN/OPERATOR). */
+  async sellerListings(sellerId: string | number): Promise<Listing[]> {
+    const { data } = await api.get<Listing[]>("/api/matching/listings", { params: { sellerId } });
+    return data;
+  },
+
+  /** Owner or ADMIN/OPERATOR. Trades already matched keep their original price. */
+  async updateListingPrice(id: string | number, pricePerUnit: number): Promise<Listing> {
+    const { data } = await api.put<Listing>(`/api/matching/listings/${id}`, { pricePerUnit });
+    return data;
+  },
+
+  /** Owner or ADMIN/OPERATOR. Withdraws the unsold remainder (soft delete). */
+  async cancelListing(id: string | number): Promise<void> {
+    await api.delete(`/api/matching/listings/${id}`);
+  },
+
+  /**
+   * BUYER/PROSUMER (own buyerId) or ADMIN. The idempotency key makes a retried
+   * submit (double click, network retry) return the same trade instead of a second one.
+   */
+  async match(payload: MatchPayload, idempotencyKey: string = crypto.randomUUID()): Promise<Trade> {
+    const { data } = await api.post<Trade>("/api/matching/match", payload, {
+      headers: { "Idempotency-Key": idempotencyKey },
+    });
     return data;
   },
 

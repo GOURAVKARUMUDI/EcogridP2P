@@ -25,6 +25,7 @@ import {
   Workflow,
   AlertTriangle,
   MonitorCheck,
+  Wallet,
 } from "lucide-react";
 import type { Role } from "@/types";
 
@@ -58,6 +59,7 @@ export const PROSUMER_NAV: NavItem[] = [
   { to: "/prosumer/listings", label: "My Listings", icon: ListChecks },
   { to: "/prosumer/trades", label: "My Trades", icon: Handshake },
   { to: "/prosumer/settlements", label: "Settlements", icon: ShieldCheck },
+  { to: "/prosumer/wallet", label: "Wallet", icon: Wallet },
   { to: "/prosumer/grid-node", label: "My Grid Node", icon: MapPin },
   { to: "/prosumer/profile", label: "Profile", icon: UserCircle },
 ];
@@ -69,6 +71,7 @@ export const BUYER_NAV: NavItem[] = [
   { to: "/buyer/trades", label: "Active Trades", icon: ShoppingCart },
   { to: "/buyer/usage", label: "Energy Usage", icon: Gauge },
   { to: "/buyer/transactions", label: "Transactions", icon: Receipt },
+  { to: "/buyer/wallet", label: "Wallet", icon: Wallet },
   { to: "/buyer/profile", label: "Profile", icon: UserCircle },
 ];
 
