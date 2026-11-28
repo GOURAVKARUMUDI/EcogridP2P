@@ -1,8 +1,15 @@
-# EcoGrid P2P — Peer-to-Peer Renewable Energy Trading Platform (Phase 2)
+# EcoGrid P2P — Peer-to-Peer Renewable Energy Trading Platform (Phase 3 — Final Review)
 
-EcoGrid enables renewable energy producers (**prosumers**) to record smart-meter telemetry, publish surplus kWh listings, and trade directly with **buyers** through a Spring Boot microservices architecture with centralized configuration, dynamic discovery, defense-in-depth JWT security, simulated INR wallets, transactional-outbox settlement, and a React + TypeScript dashboard.
+EcoGrid enables renewable energy producers (**prosumers**) to record smart-meter telemetry, publish surplus kWh listings, and trade directly with **buyers** through a Spring Boot microservices architecture with centralized configuration, dynamic discovery, defense-in-depth JWT security, tiered API rate limiting, the **EcoGrid Smart Energy Optimizer**, simulated INR wallets, transactional-outbox settlement, AWS Terraform IaC, and a React + TypeScript dashboard.
 
 > **Simulation Boundary:** Energy delivery ("transfer"), wallet balances (`simulated: true`, demo INR), and the SHA-256 micro-ledger are software simulations stored in PostgreSQL. No physical electricity is dispatched, no real money is moved, and no blockchain network is connected.
+
+### Phase 3 Highlights
+- **New Innovation — EcoGrid Smart Energy Optimizer:** Deterministic multi-seller energy purchasing planner (`LOWEST_COST`, `BEST_AVAILABILITY`, `BALANCED`) with `BigDecimal` precision, budget & unit-price caps, algorithmic explainability, deadlock-free UUID-locked atomic execution (`POST /api/matching/recommendations/energy` & `/execute`), and dedicated `/buyer/optimizer` & `/prosumer/optimizer` UI.
+- **Security Hardening:** Tiered per-IP API Gateway rate limiting (`RateLimitingFilter` returning `HTTP 429` + `Retry-After`), fail-fast `ProductionSecretGuard`, and `Permissions-Policy` header.
+- **Production Docker & AWS Terraform IaC:** Isolated `compose.prod.yaml` + Nginx reverse proxy (`docker/nginx/prod.conf`) exposing only ports `80`/`443`, plus validated AWS Terraform modules (`infrastructure/terraform/`).
+- **Verified Quality:** **322 automated tests passing** (**293** backend incl. 14 contract tests + **22** frontend unit tests + **7** live Playwright browser E2E tests), **57/57** live API verification checks via Nginx, **90.6% LINE** (`2676/2954`) / **81.1% BRANCH** (`709/874`) JaCoCo aggregate coverage, **0 npm vulnerabilities**, **10/10** `compose.prod.yaml` containers healthy, and valid AWS Terraform (`t4g.large`).
+- **Phase 3 Documentation Suite:** See [`docs/phase-3/FINAL_VERIFICATION_REPORT.md`](docs/phase-3/FINAL_VERIFICATION_REPORT.md), [`SMART_ENERGY_OPTIMIZER.md`](docs/phase-3/SMART_ENERGY_OPTIMIZER.md), [`ARCHITECTURE.md`](docs/phase-3/ARCHITECTURE.md), [`DEPLOYMENT_GUIDE.md`](docs/phase-3/DEPLOYMENT_GUIDE.md), [`TESTING_REPORT.md`](docs/phase-3/TESTING_REPORT.md), [`SECURITY_REVIEW.md`](docs/phase-3/SECURITY_REVIEW.md), [`DEMONSTRATION_GUIDE.md`](docs/phase-3/DEMONSTRATION_GUIDE.md), and [`VIVA_PREPARATION.md`](docs/phase-3/VIVA_PREPARATION.md).
 
 ---
 
@@ -12,10 +19,10 @@ EcoGrid enables renewable energy producers (**prosumers**) to record smart-meter
 | --- | ---: | --- | --- |
 | `config-server` | 8888 | Spring Cloud Config Server (native config repo, HTTP Basic Auth, non-sensitive config only) | — |
 | `eureka-server` | 8761 | Netflix Eureka Service Discovery Registry | — |
-| `api-gateway` | 8080 | Single entry point: `lb://` routing, JWT validation, CORS, correlation IDs, security headers, Swagger UI | — |
+| `api-gateway` | 8080 | Single entry point: `lb://` routing, JWT validation, per-IP rate limiting, CORS, correlation IDs, security headers, Swagger UI | — |
 | `prosumer-service` | 8081 | Registration, login (BCrypt + HS256 JWT), profiles, admin user CRUD, audit logs | `prosumers`, `audit_logs` |
 | `telemetry-service` | 8082 | Minute-level meter readings (generation, consumption, net surplus) | `telemetry` |
-| `matching-service` | 8083 | Listings CRUD, price-time matching (`FOR UPDATE`), trade lifecycle, stale `SETTLING` guard | `energy_listings`, `trades` |
+| `matching-service` | 8083 | Listings CRUD, price-time matching (`FOR UPDATE`), **Smart Energy Optimizer** (multi-seller planning & atomic execution), trade lifecycle, stale `SETTLING` guard | `energy_listings`, `trades` |
 | `settlement-service` | 8084 | Server-computed settlement, simulated INR wallet, SHA-256 micro-ledger, transactional outbox | `settlements`, `wallets`, `wallet_transactions`, `settlement_outbox` |
 | `ecogrid-frontend` | 5173 (dev) / 4173 | React 18 + TypeScript + Tailwind SPA (`ADMIN`, `OPERATOR`, `PROSUMER`, `BUYER`) | — |
 | `coverage-report` | — | JaCoCo 0.8.12 aggregate coverage module | — |
@@ -57,7 +64,7 @@ See [`.env.example`](.env.example). Never commit `.env` or real secrets. Key var
 ## Quick Start (Local Maven / JARs)
 
 ```bash
-# 1. Build all modules (runs all 265 backend tests including 14 contract tests, and generates JaCoCo reports)
+# 1. Build all modules (runs all 287 backend tests including 14 contract tests, and generates JaCoCo reports)
 mvn -B clean verify
 
 # 2. Start all 7 backend services in dependency order (Config Server -> Eureka -> Services -> Gateway)
