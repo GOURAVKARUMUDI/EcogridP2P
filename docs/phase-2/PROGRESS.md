@@ -14,10 +14,10 @@
 | Stage 6 | Database & Supabase Integration | **DONE** | Schema/Flyway verified, non-leaking DB diagnostics, real PostgreSQL persistence & concurrency tests |
 | Stage 7 | Complete Energy Trading Workflow | IN PROGRESS | Will verify full 23-step flow on live updated stack + Playwright E2E |
 | Stage 8 | Transactional Outbox & Settlement Consistency | **DONE** | Fixed concurrent `revertTradeSettling` race & stale `SETTLING` split-brain race; verified with 4-thread PostgreSQL concurrency & stale-lease tests |
-| Stage 9 | Frontend Completion | IN PROGRESS | Harden 401 storage cleanup, JWT expiry guard, error normalization, verify all 4 roles |
-| Stage 10 | Dependency Security & Build Quality | IN PROGRESS | Resolve npm vulnerabilities, verify Maven build cleanliness |
-| Stage 11 | Comprehensive Automated Testing | PENDING | Consumer-provider contract tests, expanded unit/controller/integration/security tests, Playwright E2E |
-| Stage 12 | JaCoCo Code Coverage | PENDING | Multi-module + aggregate JaCoCo reports targeting >=80% core business logic |
+| Stage 9 | Frontend Completion | **DONE** | Atomic 401 session cleanup, JWT `exp` guard, safe `JSON.parse`, 503 error normalization, 17/17 unit tests + clean lint & Vite build |
+| Stage 10 | Dependency Security & Build Quality | **DONE** | Resolved 10/12 npm vulns (0 critical, 0 high; 2 non-exploitable moderate `react-router` SSR/redirect vulns documented); eliminated all 5 Maven/runtime warnings |
+| Stage 11 | Comprehensive Automated Testing | IN PROGRESS | Implementing Spring Cloud Contract consumer-provider tests (Matching <-> Settlement) + expanded unit/controller/integration tests |
+| Stage 12 | JaCoCo Code Coverage | IN PROGRESS | Configuring JaCoCo 0.8.12 per-module + aggregate HTML/XML coverage reports |
 | Stage 13 | Docker & Startup Automation | PENDING | Update `docker-compose.yml` (add `config-server`, fix `JWT_SECRET`), update startup/shutdown scripts |
 | Stage 14 | API Documentation & Postman | PENDING | OpenAPI polish + Phase 2 Postman collection with auto JWT capture & tests |
 | Stage 15 | GitHub Actions CI/CD | PENDING | Trigger on `phase-2`, add JaCoCo upload, npm audit, contract tests |

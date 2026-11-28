@@ -2,10 +2,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Prosumer, LoginPayload, RegisterPayload } from "@/types";
 import { authService } from "@/services/auth";
-import { getStoredToken, setStoredToken } from "@/services/api";
-import { normalizeError } from "@/services/api";
+import {
+  clearStoredSession,
+  getStoredToken,
+  isTokenExpired,
+  normalizeError,
+  PROSUMER_STORAGE_KEY,
+  setStoredToken,
+} from "@/services/api";
 
-const PROSUMER_KEY = "ecogrid.auth.prosumer";
+const PROSUMER_KEY = PROSUMER_STORAGE_KEY;
 
 interface AuthContextValue {
   prosumer: Prosumer | null;
@@ -22,10 +28,27 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => getStoredToken());
+  const [token, setToken] = useState<string | null>(() => {
+    const stored = getStoredToken();
+    if (!stored || isTokenExpired(stored)) {
+      clearStoredSession();
+      return null;
+    }
+    return stored;
+  });
   const [prosumer, setProsumer] = useState<Prosumer | null>(() => {
+    const stored = getStoredToken();
+    if (!stored || isTokenExpired(stored)) {
+      return null;
+    }
     const raw = localStorage.getItem(PROSUMER_KEY);
-    return raw ? (JSON.parse(raw) as Prosumer) : null;
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as Prosumer;
+    } catch {
+      clearStoredSession();
+      return null;
+    }
   });
   const [isLoading, setIsLoading] = useState(false);
 
@@ -68,8 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function logout() {
-    setStoredToken(null);
-    localStorage.removeItem(PROSUMER_KEY);
+    clearStoredSession();
     setToken(null);
     setProsumer(null);
   }

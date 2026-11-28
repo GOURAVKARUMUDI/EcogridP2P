@@ -14,6 +14,7 @@ export const api = axios.create({
 });
 
 const TOKEN_KEY = "ecogrid.auth.token";
+export const PROSUMER_STORAGE_KEY = "ecogrid.auth.prosumer";
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -24,6 +25,30 @@ export function setStoredToken(token: string | null) {
     localStorage.setItem(TOKEN_KEY, token);
   } else {
     localStorage.removeItem(TOKEN_KEY);
+  }
+}
+
+export function clearStoredSession() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(PROSUMER_STORAGE_KEY);
+}
+
+/**
+ * Client-side UX expiry check (backend ALWAYS re-verifies signature and exp).
+ * Returns true if the token has an exp claim in the past.
+ */
+export function isTokenExpired(token: string | null): boolean {
+  if (!token) return true;
+  const parts = token.split(".");
+  if (parts.length !== 3) return true;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp !== "number") return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
   }
 }
 
@@ -46,14 +71,21 @@ export function normalizeError(error: unknown): NormalizedApiError {
   if (axios.isAxiosError(error)) {
     const axiosError = error as AxiosError<ApiErrorBody>;
     const body = axiosError.response?.data;
-    if (body) {
-      return { status: body.status, code: body.error, message: body.message };
+    if (body && typeof body === "object" && typeof body.message === "string") {
+      return {
+        status: typeof body.status === "number" ? body.status : (axiosError.response?.status ?? 0),
+        code: typeof body.error === "string" ? body.error : "API_ERROR",
+        message: body.message,
+      };
     }
     if (axiosError.response) {
       return {
         status: axiosError.response.status,
-        code: "UNKNOWN_ERROR",
-        message: axiosError.message,
+        code: axiosError.response.status === 503 ? "SERVICE_UNAVAILABLE" : "UNKNOWN_ERROR",
+        message:
+          axiosError.response.status === 503
+            ? "A backend microservice is temporarily unavailable. Please try again shortly."
+            : axiosError.message,
       };
     }
     return { status: 0, code: "NETWORK_ERROR", message: "Could not reach the API Gateway. Is the backend running?" };
@@ -65,7 +97,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      setStoredToken(null);
+      clearStoredSession();
       if (!window.location.pathname.startsWith("/login")) {
         window.location.href = "/login";
       }
