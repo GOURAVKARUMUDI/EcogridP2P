@@ -40,3 +40,9 @@ npm-debug.log*
 
 # Docker
 docker/pgdata/
+
+# Eclipse workspace metadata and local run state (machine-specific)
+.metadata/
+.service_pids
+logs/
+*.tsbuildinfo
