@@ -127,7 +127,7 @@ cd ecogrid-frontend && npx playwright test
 - [Testing Report](docs/phase-2/TESTING_REPORT.md) · [Contract Testing](docs/phase-2/CONTRACT_TESTING.md) · [JaCoCo Coverage](docs/phase-2/CODE_COVERAGE.md)
 - [Security & Dependency Audit](docs/phase-2/SECURITY_AUDIT.md)
 - [Review 1 Status (N/A) & Phase 1 Regression Matrix](docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md) · [Review 2 Rubric Matrix](docs/phase-2/REVIEW_2_RUBRIC_MATRIX.md)
-- [10-Minute Faculty Demo Script](docs/phase-2/TEN_MINUTE_DEMO_SCRIPT.md) · [Faculty Demonstration Guide](docs/phase-2/DEMONSTRATION_GUIDE.md) · [Final Acceptance Report](docs/phase-2/FINAL_ACCEPTANCE_REPORT.md) · [Final Implementation Report](docs/phase-2/FINAL_IMPLEMENTATION_REPORT.md) · [Known Limitations](docs/phase-2/KNOWN_LIMITATIONS.md)
+- [10-Minute Faculty Demo Script](docs/phase-2/TEN_MINUTE_DEMO_SCRIPT.md) · [Submission Checklist](docs/phase-2/SUBMISSION_CHECKLIST.md) · [Final Acceptance Report](docs/phase-2/FINAL_ACCEPTANCE_REPORT.md) · [Final Implementation Report](docs/phase-2/FINAL_IMPLEMENTATION_REPORT.md) · [Known Limitations](docs/phase-2/KNOWN_LIMITATIONS.md)
 - [Postman Collection](docs/phase-2/postman/EcoGrid_Phase2.postman_collection.json) & [Local Environment](docs/phase-2/postman/EcoGrid_Local.postman_environment.json)
 
 ---

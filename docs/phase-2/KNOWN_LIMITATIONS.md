@@ -10,5 +10,8 @@
    - Settlement uses a single-database atomic transaction + transactional outbox with at-least-once idempotent delivery and a verified stale-lease guard. It does not claim distributed 2PC or global exactly-once execution.
 5. **Remaining Moderate npm Advisories (`react-router-dom` v6.x):**
    - Two moderate advisories remain in `react-router` / `react-router-dom` (`GHSA-337j-9hxr-rhxg` SSR hydration and `GHSA-wrjc-x8rr-h8h6` backslash open redirect) because remediation requires a semver-major upgrade to v7. Independent code-level inspection verified neither is exploitable in EcoGrid's pure client-side Vite SPA with static routes.
-6. **Token Storage & Stateless JWT Trade-off:**
-   - JWTs are stored in `localStorage` (mitigated via React escaping, zero `dangerouslySetInnerHTML`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and atomic `clearStoredSession()`) and are stateless until expiry (`JWT_EXPIRATION_MS`). Migrating to `HttpOnly` cookies and a short-lived refresh-token/denylist design is recommended for future production hardening.
+6. **Token Storage, Shared-Secret HS256 & Stateless JWT Trade-offs:**
+   - JWTs are stored in `localStorage` (mitigated via React escaping, zero `dangerouslySetInnerHTML`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and atomic `clearStoredSession()`) and are stateless until expiry (`JWT_EXPIRATION_MS`).
+   - Because all 5 services share the symmetric `JWT_SECRET` for `HS256`, a compromised downstream service holding `JWT_SECRET` could theoretically mint privileged tokens. Migrating to asymmetric `RS256`/`ES256` (private key only in `prosumer-service`, public key/JWKS elsewhere), `HttpOnly` cookies, and short-lived refresh tokens is recommended for production hardening.
+7. **Authentication Rate Limiting Not Configured:**
+   - `/api/auth/login` and `/api/auth/register` do not currently enforce IP/account rate limiting (e.g., Spring Cloud Gateway `RequestRateLimiter` with Redis or Bucket4j). Adding rate limiting is recommended before internet-facing deployment.

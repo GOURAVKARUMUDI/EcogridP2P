@@ -120,16 +120,16 @@ open coverage-report/target/site/jacoco-aggregate/index.html
 
 ```bash
 npm --prefix ecogrid-frontend test
-npx --prefix ecogrid-frontend playwright test
+cd ecogrid-frontend && npx playwright test
 ```
 
 #### Step 25 — GitHub Repository, Postman & CI
 
 Show `.github/workflows/ci.yml` and import `docs/phase-2/postman/EcoGrid_Phase2.postman_collection.json`.
 
-#### Step 26 — Review 1 Traceability
+#### Step 26 — Review 1 Status & Phase 1 Regression Verification
 
-Present `docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md` (ready to map official Review 1 items once supplied by faculty).
+Present `docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md` confirming Criterion 5 is **NOT APPLICABLE — No additional tasks were assigned by faculty during Review 1.** and all Phase 1 functionality remains verified and regression-free.
 
 ### Clean Shutdown
 

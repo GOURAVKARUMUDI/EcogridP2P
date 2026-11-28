@@ -1,6 +1,6 @@
 # Review 1 Status & Phase 1 Functional Regression Matrix
 
-**Criterion 5 Status:** **NOT APPLICABLE — No additional tasks were assigned during Review 1.**
+**Criterion 5 Status:** **NOT APPLICABLE — No additional tasks were assigned by faculty during Review 1.**
 
 ---
 

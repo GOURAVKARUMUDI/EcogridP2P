@@ -3,7 +3,7 @@
 **Branch:** `phase-2`  
 **Verification Date:** 2026-11-28
 
-> **Important Distinction:** Criterion 5 is **NOT APPLICABLE — No additional tasks were assigned during Review 1.** Technical readiness is assessed strictly across the **four applicable technical criteria (out of 40)**. Readiness figures below are **evidence-based engineering self-assessments**, NOT official marks awarded by university faculty.
+> **Important Distinction:** Criterion 5 is **NOT APPLICABLE — No additional tasks were assigned by faculty during Review 1.** Technical readiness is assessed strictly across the **four applicable technical criteria (out of 40)**. Official scoring is left entirely to faculty.
 
 ---
 

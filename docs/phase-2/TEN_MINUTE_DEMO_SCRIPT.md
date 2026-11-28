@@ -4,6 +4,8 @@
 **Audience:** University Review 2 Evaluation Panel  
 **Total Runtime:** 10 minutes (strictly time-boxed with live commands and verified fallback evidence)
 
+> **Simulation Boundary (State Explicitly During Demo):** Energy transfers (`MATCHED -> TRANSFER -> SETTLED`), simulated INR wallets (`currency: "INR"`, `simulated: true`), and the SHA-256 micro-ledger are **software simulations persisted in PostgreSQL**. No physical electricity grid dispatch, real-money payment rails, or external blockchain network is connected.
+
 ---
 
 ## Pre-Demo Checklist (2 Minutes Before Evaluation)
@@ -44,7 +46,7 @@ curl -s -o /dev/null -w "Unauth HTTP: %{http_code}\n" \
   http://localhost:8888/matching-service/default
 
 # Authenticated request returns centralized properties with ZERO secrets
-curl -s -u ecogrid-config:ecogrid-config-dev-password \
+curl -s -u config-client:dev-config-secret-change-me \
   http://localhost:8888/matching-service/default | python3 -m json.tool | head -n 25
 ```
 
@@ -163,15 +165,15 @@ open coverage-report/target/site/jacoco-aggregate/index.html
 ```
 
 - Show:
-  - `mvn -B clean verify` results across all 8 modules (including **14 Spring Cloud Contract** provider/consumer tests + multi-threaded PostgreSQL wallet/settlement concurrency tests).
-  - JaCoCo aggregate HTML report (`coverage-report/target/site/jacoco-aggregate/index.html`) showing per-module and aggregate line & branch coverage.
-  - `.github/workflows/ci.yml` with `backend`, `frontend`, and `e2e` (Playwright) CI jobs.
+  - `mvn -B clean verify`: **265/265** JUnit 5 + Mockito + AssertJ + MockMvc + PostgreSQL integration tests passing (including **14 Spring Cloud Contract** provider/consumer tests + multi-threaded PostgreSQL wallet/settlement concurrency tests).
+  - JaCoCo aggregate HTML report (`coverage-report/target/site/jacoco-aggregate/index.html`): **89.6% aggregate line**, **80.3% aggregate branch**, **89.7% `settlement-service` line**.
+  - `.github/workflows/ci.yml`: automated `backend`, `frontend`, and `e2e` (Playwright Chromium) CI jobs with Surefire, JaCoCo, and Playwright artifact uploads.
 
 ---
 
-## Minute 9:00–10:00 — 15. Live 4-Role Frontend Walkthrough (`http://127.0.0.1:5173`)
+## Minute 9:00–10:00 — 15. Responsive React Frontend Walkthrough Across All 4 Roles (`http://127.0.0.1:5173`)
 
-Walk through all 4 distinct role consoles in Chrome (or run `cd ecogrid-frontend && npx playwright test`):
+Walk through all 4 distinct role consoles in Chrome (desktop + mobile drawer `< 1024px` in DevTools, or run `cd ecogrid-frontend && npx playwright test`):
 
 1. **PROSUMER (`prosumer@example.com` / `Password@123`):** `/prosumer/dashboard` -> Telemetry -> Sell Energy -> Wallet.
 2. **BUYER (`buyer@example.com` / `Password@123`):** `/buyer/marketplace` -> Active Trades -> Transactions (SHA-256 verify) -> Wallet.

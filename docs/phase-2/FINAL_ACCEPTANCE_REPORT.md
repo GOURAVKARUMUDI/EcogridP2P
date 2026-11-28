@@ -16,7 +16,7 @@
 
 ## 1. Executive Acceptance Verdict
 
-- **Criterion 5 (Review 1 Assigned Tasks):** **NOT APPLICABLE — No additional tasks were assigned during Review 1.** All existing Phase 1 functionality has been verified operational and regression-free (all 190 original baseline tests remain intact and passing within the 288-test suite).
+- **Criterion 5 (Review 1 Assigned Tasks):** **NOT APPLICABLE — No additional tasks were assigned by faculty during Review 1.** All existing Phase 1 functionality has been verified operational and regression-free (all 190 original baseline tests remain intact and passing within the 288-test suite). Official scoring is left entirely to faculty.
 - **Technical Readiness Self-Assessment (Four Applicable Criteria, Out of 40):** **39.0 / 40** *(internal engineering readiness estimate based on verified evidence — NOT official marks awarded by university faculty)*.
 - **Verified Technical Highlights:**
   - **288 / 288 automated tests passing** (265 backend including 14 Spring Cloud Contract tests, 17 frontend unit tests, 6 live Chromium Playwright tests) with zero failures, zero errors, and zero skipped tests.
