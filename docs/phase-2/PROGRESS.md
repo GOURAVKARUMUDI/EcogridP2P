@@ -7,15 +7,15 @@
 |---|---|---|---|
 | Stage 0 | Repository Audit & Baseline Preservation | **DONE** | Baseline verified (176 backend + 14 frontend = 190 tests passing). Audit recorded in `docs/phase-2/BASELINE_AUDIT.md`. |
 | Stage 1 | Spring Cloud Config Server (`config-server:8888`) | **DONE** | Native config repo, Basic Auth, Config Client integrated in gateway & 4 services, 11/11 tests passing |
-| Stage 2 | Microservices Architecture Hardening | IN PROGRESS | Controller/service hygiene, validation, error handling, DB info sanitization |
-| Stage 3 | Advanced JWT Security | IN PROGRESS | Algorithm pinning, `JavaTimeModule` filter fixes, actuator lockdown, headers, negative security tests |
-| Stage 4 | API Gateway & Load Balancing | IN PROGRESS | Timeouts, size limits, Caffeine cache, macOS Netty DNS profile, live 2-instance LB demo |
-| Stage 5 | Inter-Service Communication & Resilience | IN PROGRESS | Correlation ID propagation, 5xx mapping, safe read retries, resilience verification |
-| Stage 6 | Database & Supabase Integration | PENDING | Schema/Flyway audit, non-leaking DB diagnostics, persistence verification |
-| Stage 7 | Complete Energy Trading Workflow | PENDING | Live 23-step end-to-end verification + simulated labeling |
-| Stage 8 | Transactional Outbox & Settlement Consistency | PENDING | Fix concurrent `revertTradeSettling` race & stale `SETTLING` split-brain race; add concurrency/recovery tests |
-| Stage 9 | Frontend Completion | PENDING | Fix 401 storage cleanup, JWT expiry guard, error normalization, verify all 4 roles |
-| Stage 10 | Dependency Security & Build Quality | PENDING | Resolve npm vulnerabilities, fix duplicate repackage, Caffeine, Netty DNS, Surefire warnings |
+| Stage 2 | Microservices Architecture Hardening | **DONE** | Sanitized `DatabaseIdentityInfoContributor` across 4 services, excluded test auto-config password warnings |
+| Stage 3 | Advanced JWT Security | **DONE** | HMAC algorithm allow-list (`alg=none` rejected), issuer validation, `JavaTimeModule` 401 JSON fixes, `SecurityHeadersFilter`, actuator lockdown, `/v3/api-docs` prefix fix |
+| Stage 4 | API Gateway & Load Balancing | **DONE** | Timeouts, 2MB payload limit, Caffeine LB cache, macOS-only Netty DNS profile (live 2-instance LB demo scheduled in Stage 17) |
+| Stage 5 | Inter-Service Communication & Resilience | **DONE** | `X-Correlation-Id` MDC propagation, 5xx -> `MatchingServiceUnavailableException`, 409 -> `SettlementConflictException`, safe single retry on read-only `getTrade`, `SettlementVerificationClient` |
+| Stage 6 | Database & Supabase Integration | **DONE** | Schema/Flyway verified, non-leaking DB diagnostics, real PostgreSQL persistence & concurrency tests |
+| Stage 7 | Complete Energy Trading Workflow | IN PROGRESS | Will verify full 23-step flow on live updated stack + Playwright E2E |
+| Stage 8 | Transactional Outbox & Settlement Consistency | **DONE** | Fixed concurrent `revertTradeSettling` race & stale `SETTLING` split-brain race; verified with 4-thread PostgreSQL concurrency & stale-lease tests |
+| Stage 9 | Frontend Completion | IN PROGRESS | Harden 401 storage cleanup, JWT expiry guard, error normalization, verify all 4 roles |
+| Stage 10 | Dependency Security & Build Quality | IN PROGRESS | Resolve npm vulnerabilities, verify Maven build cleanliness |
 | Stage 11 | Comprehensive Automated Testing | PENDING | Consumer-provider contract tests, expanded unit/controller/integration/security tests, Playwright E2E |
 | Stage 12 | JaCoCo Code Coverage | PENDING | Multi-module + aggregate JaCoCo reports targeting >=80% core business logic |
 | Stage 13 | Docker & Startup Automation | PENDING | Update `docker-compose.yml` (add `config-server`, fix `JWT_SECRET`), update startup/shutdown scripts |

@@ -85,11 +85,18 @@ public class SettlementService {
                 transferAmount, completedAt);
 
         // Single local PostgreSQL transaction: settlement (PROCESSING) + wallet transfer + outbox (PENDING).
-        // If local commit fails (e.g. insufficient wallet balance), release the SETTLING lock in Matching.
+        // If local commit fails:
+        //  - If another concurrent request already won and persisted a settlement for this trade,
+        //    DO NOT revert the SETTLING lock in Matching Service; return 409 SettlementConflictException.
+        //  - Otherwise (e.g. insufficient wallet balance), release the SETTLING lock cleanly.
         Settlement committed;
         try {
             committed = txHelper.commitSettlementWithOutbox(trade, transferAmount, transactionHash, completedAt);
         } catch (RuntimeException ex) {
+            if (settlementRepository.findByTradeId(trade.tradeId()).isPresent()) {
+                throw new SettlementConflictException(
+                        "Trade " + trade.tradeId() + " has already been settled by a concurrent request");
+            }
             try {
                 matchingServiceClient.revertTradeSettling(trade.tradeId(), trade.tradeStatus());
             } catch (RuntimeException ignored) {
@@ -117,6 +124,18 @@ public class SettlementService {
         Settlement settlement = settlementRepository.findByTradeId(tradeId)
                 .orElseThrow(() -> new SettlementNotFoundException("No settlement found for trade " + tradeId));
         requireCanView(tradeId, callerRole, callerProsumerId);
+        return toResponse(settlement);
+    }
+
+    /**
+     * Internal read-only lookup used by Matching Service's stale SETTLING
+     * lease sweep (protected strictly by {@code X-Internal-Token} in controller).
+     * Never calls back to Matching Service to avoid circular HTTP calls.
+     */
+    @Transactional(readOnly = true)
+    public SettlementResponse findInternalByTradeId(UUID tradeId) {
+        Settlement settlement = settlementRepository.findByTradeId(tradeId)
+                .orElseThrow(() -> new SettlementNotFoundException("No settlement found for trade " + tradeId));
         return toResponse(settlement);
     }
 

@@ -187,4 +187,66 @@ class TradeStateTransitionTest {
         assertThat(released).isEqualTo(1);
         assertThat(stale.getTradeStatus()).isEqualTo(TradeStatus.TRANSFER);
     }
+
+    @Test
+    @DisplayName("Split-brain protection: Stale SETTLING trade ALREADY settled heals to SETTLED and never reopens")
+    void testReleaseStaleSettlingTrades_healsToSettled_whenSettlementCommitted() {
+        var client = org.mockito.Mockito.mock(com.ecogrid.matching.client.SettlementVerificationClient.class);
+        when(client.checkSettlementExists(TRADE_ID))
+                .thenReturn(com.ecogrid.matching.client.SettlementVerificationClient.LookupStatus.COMMITTED);
+        TradeService guardedService = new TradeService(tradeRepository, listingRepository, client, 60L);
+
+        Trade stale = createTrade(TradeStatus.SETTLING);
+        when(tradeRepository.findByTradeStatusAndUpdatedAtBefore(
+                org.mockito.ArgumentMatchers.eq(TradeStatus.SETTLING), any(Instant.class)))
+                .thenReturn(java.util.List.of(stale));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(stale));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        int released = guardedService.releaseStaleSettlingTrades();
+
+        assertThat(released).isEqualTo(0);
+        assertThat(stale.getTradeStatus()).isEqualTo(TradeStatus.SETTLED);
+    }
+
+    @Test
+    @DisplayName("Fail-safe protection: Stale SETTLING trade is NOT reopened when Settlement Service is unavailable")
+    void testReleaseStaleSettlingTrades_holdsSettling_whenSettlementUnavailable() {
+        var client = org.mockito.Mockito.mock(com.ecogrid.matching.client.SettlementVerificationClient.class);
+        when(client.checkSettlementExists(TRADE_ID))
+                .thenReturn(com.ecogrid.matching.client.SettlementVerificationClient.LookupStatus.UNAVAILABLE);
+        TradeService guardedService = new TradeService(tradeRepository, listingRepository, client, 60L);
+
+        Trade stale = createTrade(TradeStatus.SETTLING);
+        when(tradeRepository.findByTradeStatusAndUpdatedAtBefore(
+                org.mockito.ArgumentMatchers.eq(TradeStatus.SETTLING), any(Instant.class)))
+                .thenReturn(java.util.List.of(stale));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(stale));
+
+        int released = guardedService.releaseStaleSettlingTrades();
+
+        assertThat(released).isEqualTo(0);
+        assertThat(stale.getTradeStatus()).isEqualTo(TradeStatus.SETTLING);
+    }
+
+    @Test
+    @DisplayName("Crash recovery: Stale SETTLING trade safely reverts to TRANSFER only when Settlement confirms NOT_FOUND")
+    void testReleaseStaleSettlingTrades_revertsOnlyWhenNotFound() {
+        var client = org.mockito.Mockito.mock(com.ecogrid.matching.client.SettlementVerificationClient.class);
+        when(client.checkSettlementExists(TRADE_ID))
+                .thenReturn(com.ecogrid.matching.client.SettlementVerificationClient.LookupStatus.NOT_FOUND);
+        TradeService guardedService = new TradeService(tradeRepository, listingRepository, client, 60L);
+
+        Trade stale = createTrade(TradeStatus.SETTLING);
+        when(tradeRepository.findByTradeStatusAndUpdatedAtBefore(
+                org.mockito.ArgumentMatchers.eq(TradeStatus.SETTLING), any(Instant.class)))
+                .thenReturn(java.util.List.of(stale));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(stale));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        int released = guardedService.releaseStaleSettlingTrades();
+
+        assertThat(released).isEqualTo(1);
+        assertThat(stale.getTradeStatus()).isEqualTo(TradeStatus.TRANSFER);
+    }
 }

@@ -1,5 +1,6 @@
 package com.ecogrid.matching.service;
 
+import com.ecogrid.matching.client.SettlementVerificationClient;
 import com.ecogrid.matching.dto.TradeResponse;
 import com.ecogrid.matching.entity.Trade;
 import com.ecogrid.matching.entity.TradeStatus;
@@ -29,26 +30,32 @@ public class TradeService {
 
     private final TradeRepository tradeRepository;
     private final ListingRepository listingRepository;
+    private final SettlementVerificationClient settlementVerificationClient;
     private final long settlingTimeoutSeconds;
 
     public TradeService(TradeRepository tradeRepository, ListingRepository listingRepository) {
-        this(tradeRepository, listingRepository, 60L);
+        this(tradeRepository, listingRepository, null, 60L);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
     public TradeService(TradeRepository tradeRepository,
                         ListingRepository listingRepository,
+                        @org.springframework.lang.Nullable
+                        SettlementVerificationClient settlementVerificationClient,
                         @Value("${ecogrid.trade.settling-timeout-seconds:60}") long settlingTimeoutSeconds) {
         this.tradeRepository = tradeRepository;
         this.listingRepository = listingRepository;
+        this.settlementVerificationClient = settlementVerificationClient;
         this.settlingTimeoutSeconds = settlingTimeoutSeconds;
     }
 
     /**
      * Crash-recovery lease sweep: if Settlement Service crashed after acquiring
-     * the remote SETTLING lock but before committing its local settlement/outbox
-     * transaction, this reverts stale SETTLING trades back to TRANSFER after
-     * {@code settlingTimeoutSeconds} so they can be retried or cancelled.
+     * the remote SETTLING lock, consults Settlement Service before deciding:
+     * - NOT_FOUND: safe to revert stale SETTLING trade back to TRANSFER.
+     * - COMMITTED: wallet transfer already happened — NEVER reopen to TRANSFER;
+     *   advance to SETTLED to preserve financial consistency.
+     * - UNAVAILABLE: hold SETTLING safely until Settlement Service responds.
      */
     @Scheduled(fixedDelayString = "${ecogrid.trade.settling-sweep-ms:15000}")
     @Transactional
@@ -59,6 +66,22 @@ public class TradeService {
         for (Trade t : stale) {
             Optional<Trade> locked = tradeRepository.findByIdWithLock(t.getTradeId());
             if (locked.isPresent() && locked.get().getTradeStatus() == TradeStatus.SETTLING) {
+                if (settlementVerificationClient != null) {
+                    SettlementVerificationClient.LookupStatus status =
+                            settlementVerificationClient.checkSettlementExists(t.getTradeId());
+                    if (status == SettlementVerificationClient.LookupStatus.COMMITTED) {
+                        locked.get().setTradeStatus(TradeStatus.SETTLED);
+                        tradeRepository.save(locked.get());
+                        log.warn("Stale SETTLING trade {} already financially settled; healed directly to SETTLED",
+                                t.getTradeId());
+                        continue;
+                    }
+                    if (status == SettlementVerificationClient.LookupStatus.UNAVAILABLE) {
+                        log.warn("Skipping stale SETTLING release for trade {} because Settlement Service is unreachable",
+                                t.getTradeId());
+                        continue;
+                    }
+                }
                 locked.get().setTradeStatus(TradeStatus.TRANSFER);
                 tradeRepository.save(locked.get());
                 released++;

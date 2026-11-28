@@ -190,4 +190,52 @@ class SettlementConsistencyPostgresTest {
         assertThat(tampered.isVerified()).isFalse();
         assertThat(tampered.getStoredHash()).isNotEqualTo(tampered.getRecomputedHash());
     }
+
+    @Test
+    @DisplayName("Concurrency: 4 simultaneous settlement attempts debit buyer ONCE and never revert SETTLING lock")
+    void concurrentSettlementAttempts_preventDoubleSpend_andDoNotRevertLock() throws Exception {
+        walletService.deposit(BUYER_ID, new BigDecimal("100.00"));
+
+        int threads = 4;
+        var latch = new java.util.concurrent.CountDownLatch(1);
+        var executor = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        var successes = new java.util.concurrent.atomic.AtomicInteger(0);
+        var conflicts = new java.util.concurrent.atomic.AtomicInteger(0);
+        var unexpected = new java.util.concurrent.CopyOnWriteArrayList<Throwable>();
+
+        java.util.List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            futures.add(executor.submit(() -> {
+                try {
+                    latch.await();
+                    SettlementRequest req = new SettlementRequest();
+                    req.setTradeId(TRADE_ID);
+                    SettlementResponse res = settlementService.settle(req, "BUYER", BUYER_ID);
+                    if (res.getSettlementStatus() == SettlementStatus.SETTLED) {
+                        successes.incrementAndGet();
+                    }
+                } catch (com.ecogrid.settlement.exception.SettlementConflictException ex) {
+                    conflicts.incrementAndGet();
+                } catch (Throwable t) {
+                    unexpected.add(t);
+                }
+            }));
+        }
+        latch.countDown();
+        for (var f : futures) {
+            f.get(15, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        executor.shutdownNow();
+
+        assertThat(unexpected).isEmpty();
+        assertThat(successes.get()).isEqualTo(1);
+        assertThat(conflicts.get()).isEqualTo(threads - 1);
+        // Wallet debited ONCE (20.00) and seller credited ONCE (20.00)
+        assertThat(walletService.getOrCreate(BUYER_ID).balance()).isEqualByComparingTo("80.00");
+        assertThat(walletService.getOrCreate(SELLER_ID).balance()).isEqualByComparingTo("20.00");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM wallet_transactions WHERE trade_id = ?", Integer.class, TRADE_ID)).isEqualTo(2);
+        // Losing threads must NEVER revert the SETTLING lock!
+        verify(matchingServiceClient, never()).revertTradeSettling(any(), any());
+    }
 }

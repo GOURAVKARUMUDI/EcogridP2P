@@ -6,10 +6,13 @@ import com.ecogrid.settlement.dto.SettlementResponse;
 import com.ecogrid.settlement.dto.VerifyResponse;
 import com.ecogrid.settlement.entity.SettlementStatus;
 import com.ecogrid.settlement.security.AccessGuard;
+import com.ecogrid.settlement.security.ForbiddenException;
 import com.ecogrid.settlement.service.SettlementService;
+import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -17,6 +20,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.UUID;
 
 /**
@@ -28,9 +33,12 @@ import java.util.UUID;
 public class SettlementController {
 
     private final SettlementService settlementService;
+    private final String internalToken;
 
-    public SettlementController(SettlementService settlementService) {
+    public SettlementController(SettlementService settlementService,
+                                @Value("${ecogrid.internal.token:}") String internalToken) {
         this.settlementService = settlementService;
+        this.internalToken = internalToken;
     }
 
     @PostMapping
@@ -86,5 +94,19 @@ public class SettlementController {
             @RequestHeader(value = "X-Auth-Role", required = false) String callerRole) {
         AccessGuard.requirePlatformRole(callerRole);
         return ResponseEntity.ok(settlementService.retry(id));
+    }
+
+    @Hidden
+    @GetMapping("/internal/trade/{tradeId}/status")
+    public ResponseEntity<SettlementResponse> internalStatusByTradeId(
+            @PathVariable UUID tradeId,
+            @RequestHeader(value = "X-Internal-Token", required = false) String presentedToken) {
+        if (internalToken == null || internalToken.isEmpty() || presentedToken == null
+                || !MessageDigest.isEqual(
+                        internalToken.getBytes(StandardCharsets.UTF_8),
+                        presentedToken.getBytes(StandardCharsets.UTF_8))) {
+            throw new ForbiddenException("Internal endpoint requires a valid service-to-service token");
+        }
+        return ResponseEntity.ok(settlementService.findInternalByTradeId(tradeId));
     }
 }
