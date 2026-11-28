@@ -85,9 +85,18 @@ bash scripts/stop_services.sh
 ## Docker Compose
 
 ```bash
-cp .env.example .env
+cp .env.example .env && chmod 600 .env
 # Fill in strong JWT_SECRET, INTERNAL_SERVICE_TOKEN, CONFIG_SERVER_PASSWORD, and DB_PASSWORD
-docker compose up --build
+# (If local PostgreSQL already uses port 5432, set POSTGRES_HOST_PORT=5439 in .env)
+bash scripts/docker_up.sh
+# Or directly from the repo root (Docker Compose reads .env automatically):
+docker compose up -d --wait
+```
+
+Stop containers cleanly without deleting the PostgreSQL volume:
+
+```bash
+docker compose down
 ```
 
 In `docker` profile, each service uses its own PostgreSQL database initialized via `docker/init-db.sql` + Flyway and requires `config-server` (`fail-fast=true`). Verified on Apple Silicon (`arm64`) with all 9 containers healthy, 45/45 API E2E, 6/6 Playwright browser tests, and restart persistence (`docs/phase-2/evidence/docker-verification.txt`). If local PostgreSQL already uses port `5432`, set `POSTGRES_HOST_PORT=5439` in `.env`.
