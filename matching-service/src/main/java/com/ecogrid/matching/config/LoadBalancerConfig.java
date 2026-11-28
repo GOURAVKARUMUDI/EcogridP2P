@@ -23,6 +23,7 @@ public class LoadBalancerConfig {
             @Value("${ecogrid.http.connect-timeout-ms:2000}") int connectTimeoutMs,
             @Value("${ecogrid.http.read-timeout-ms:5000}") int readTimeoutMs) {
         HttpClient httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofMillis(connectTimeoutMs))
                 .build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);

@@ -16,11 +16,11 @@
 | Stage 8 | Transactional Outbox & Settlement Consistency | **DONE** | Fixed concurrent `revertTradeSettling` race & stale `SETTLING` split-brain race; verified with 4-thread PostgreSQL concurrency & stale-lease tests |
 | Stage 9 | Frontend Completion | **DONE** | Atomic 401 session cleanup, JWT `exp` guard, safe `JSON.parse`, 503 error normalization, 17/17 unit tests + clean lint & Vite build |
 | Stage 10 | Dependency Security & Build Quality | **DONE** | Resolved 10/12 npm vulns (0 critical, 0 high; 2 non-exploitable moderate `react-router` SSR/redirect vulns documented); eliminated all 5 Maven/runtime warnings |
-| Stage 11 | Comprehensive Automated Testing | IN PROGRESS | Implementing Spring Cloud Contract consumer-provider tests (Matching <-> Settlement) + expanded unit/controller/integration tests |
-| Stage 12 | JaCoCo Code Coverage | IN PROGRESS | Configuring JaCoCo 0.8.12 per-module + aggregate HTML/XML coverage reports |
-| Stage 13 | Docker & Startup Automation | PENDING | Update `docker-compose.yml` (add `config-server`, fix `JWT_SECRET`), update startup/shutdown scripts |
-| Stage 14 | API Documentation & Postman | PENDING | OpenAPI polish + Phase 2 Postman collection with auto JWT capture & tests |
-| Stage 15 | GitHub Actions CI/CD | PENDING | Trigger on `phase-2`, add JaCoCo upload, npm audit, contract tests |
+| Stage 11 | Comprehensive Automated Testing | **DONE** | 235 backend tests (incl. 14 Spring Cloud Contract provider+consumer tests + 4-thread PG concurrency + 21 new service/controller/outbox tests) + 17 frontend unit tests |
+| Stage 12 | JaCoCo Code Coverage | **DONE** | JaCoCo 0.8.12 per-module + aggregate (`coverage-report`): **82.6% line** (1933/2341), **61.8% branch** (376/608) |
+| Stage 13 | Docker & Startup Automation | IN PROGRESS | Updating `docker-compose.yml`, `.env.example`, startup/shutdown scripts, and dual-instance load balancing demo script |
+| Stage 14 | API Documentation & Postman | IN PROGRESS | Creating Phase 2 Postman collection + environment |
+| Stage 15 | GitHub Actions CI/CD | IN PROGRESS | Updating `.github/workflows/ci.yml` for `phase-2`, contract tests, JaCoCo artifacts, and npm security gate |
 | Stage 16 | Review 2 Documentation Suite | PENDING | Complete all 16 documents in `docs/phase-2/` + Mermaid diagrams + root `README.md` |
 | Stage 17 | Final Live Demonstration | PENDING | Reproducible scripts + real evidence capture in `docs/phase-2/evidence/` |
 | Stage 18 | Final Verification & Git Hygiene | PENDING | Full `mvn clean verify`, frontend checks, Playwright, live LB/trading checks, clean commits |

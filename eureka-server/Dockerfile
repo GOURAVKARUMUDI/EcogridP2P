@@ -12,6 +12,7 @@ COPY prosumer-service/pom.xml prosumer-service/pom.xml
 COPY telemetry-service/pom.xml telemetry-service/pom.xml
 COPY matching-service/pom.xml matching-service/pom.xml
 COPY settlement-service/pom.xml settlement-service/pom.xml
+COPY coverage-report/pom.xml coverage-report/pom.xml
 RUN mvn -q -N install
 COPY eureka-server/src eureka-server/src
 RUN mvn -q -pl eureka-server -am clean package -DskipTests
