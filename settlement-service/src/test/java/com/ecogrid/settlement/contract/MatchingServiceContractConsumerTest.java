@@ -56,9 +56,6 @@ class MatchingServiceContractConsumerTest {
     @Autowired
     private StubFinder stubFinder;
 
-    @Autowired
-    private LoadBalancerConfig loadBalancerConfig;
-
     private URI stubUri;
     private MatchingServiceClient matchingClient;
 
