@@ -51,11 +51,24 @@ public class MatchingServiceClient {
         }
     }
 
+    public void markTradeSettling(UUID tradeId) {
+        updateTradeStatus(tradeId, "SETTLING");
+    }
+
+    public void revertTradeSettling(UUID tradeId, String previousStatus) {
+        String target = "TRANSFER".equalsIgnoreCase(previousStatus) ? "TRANSFER" : "MATCHED";
+        updateTradeStatus(tradeId, target);
+    }
+
     public void markTradeSettled(UUID tradeId) {
+        updateTradeStatus(tradeId, "SETTLED");
+    }
+
+    private void updateTradeStatus(UUID tradeId, String targetStatus) {
         try {
             restClient.patch()
                     .uri("/api/matching/trades/{id}/status", tradeId)
-                    .body(Map.of("tradeStatus", "SETTLED"))
+                    .body(Map.of("tradeStatus", targetStatus))
                     .retrieve()
                     .toBodilessEntity();
         } catch (HttpClientErrorException.NotFound e) {

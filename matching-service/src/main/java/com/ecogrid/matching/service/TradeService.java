@@ -9,6 +9,11 @@ import com.ecogrid.matching.entity.ListingStatus;
 import com.ecogrid.matching.repository.ListingRepository;
 import com.ecogrid.matching.repository.TradeRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,12 +25,48 @@ import java.util.UUID;
 @Service
 public class TradeService {
 
+    private static final Logger log = LoggerFactory.getLogger(TradeService.class);
+
     private final TradeRepository tradeRepository;
     private final ListingRepository listingRepository;
+    private final long settlingTimeoutSeconds;
 
     public TradeService(TradeRepository tradeRepository, ListingRepository listingRepository) {
+        this(tradeRepository, listingRepository, 60L);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public TradeService(TradeRepository tradeRepository,
+                        ListingRepository listingRepository,
+                        @Value("${ecogrid.trade.settling-timeout-seconds:60}") long settlingTimeoutSeconds) {
         this.tradeRepository = tradeRepository;
         this.listingRepository = listingRepository;
+        this.settlingTimeoutSeconds = settlingTimeoutSeconds;
+    }
+
+    /**
+     * Crash-recovery lease sweep: if Settlement Service crashed after acquiring
+     * the remote SETTLING lock but before committing its local settlement/outbox
+     * transaction, this reverts stale SETTLING trades back to TRANSFER after
+     * {@code settlingTimeoutSeconds} so they can be retried or cancelled.
+     */
+    @Scheduled(fixedDelayString = "${ecogrid.trade.settling-sweep-ms:15000}")
+    @Transactional
+    public int releaseStaleSettlingTrades() {
+        Instant cutoff = Instant.now().minusSeconds(settlingTimeoutSeconds);
+        List<Trade> stale = tradeRepository.findByTradeStatusAndUpdatedAtBefore(TradeStatus.SETTLING, cutoff);
+        int released = 0;
+        for (Trade t : stale) {
+            Optional<Trade> locked = tradeRepository.findByIdWithLock(t.getTradeId());
+            if (locked.isPresent() && locked.get().getTradeStatus() == TradeStatus.SETTLING) {
+                locked.get().setTradeStatus(TradeStatus.TRANSFER);
+                tradeRepository.save(locked.get());
+                released++;
+                log.warn("Released stale SETTLING trade {} back to TRANSFER after {}s lease timeout",
+                        t.getTradeId(), settlingTimeoutSeconds);
+            }
+        }
+        return released;
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +89,8 @@ public class TradeService {
 
     @Transactional
     public TradeResponse updateStatus(UUID id, TradeStatus newStatus) {
-        Trade trade = getOrThrow(id);
+        Trade trade = tradeRepository.findByIdWithLock(id)
+                .orElseThrow(() -> new TradeNotFoundException(id));
         validateStateTransition(trade, newStatus);
         if (newStatus == TradeStatus.CANCELLED && trade.getTradeStatus() != TradeStatus.CANCELLED) {
             releaseReservedEnergy(trade);
@@ -65,12 +107,22 @@ public class TradeService {
         if (current == TradeStatus.SETTLED || current == TradeStatus.CANCELLED) {
             throw new InvalidTradeStateTransitionException(trade.getTradeId(), current, newStatus);
         }
+        if (current == TradeStatus.SETTLING) {
+            // Once settlement has started, only SETTLED (or internal rollback to MATCHED/TRANSFER)
+            // is allowed — CANCELLED is blocked to prevent concurrent cancellation.
+            if (newStatus == TradeStatus.SETTLED || newStatus == TradeStatus.MATCHED || newStatus == TradeStatus.TRANSFER) {
+                return;
+            }
+            throw new InvalidTradeStateTransitionException(trade.getTradeId(), current, newStatus);
+        }
         if (current == TradeStatus.MATCHED) {
-            if (newStatus == TradeStatus.TRANSFER || newStatus == TradeStatus.SETTLED || newStatus == TradeStatus.CANCELLED) {
+            if (newStatus == TradeStatus.TRANSFER || newStatus == TradeStatus.SETTLING
+                    || newStatus == TradeStatus.SETTLED || newStatus == TradeStatus.CANCELLED) {
                 return;
             }
         } else if (current == TradeStatus.TRANSFER) {
-            if (newStatus == TradeStatus.SETTLED || newStatus == TradeStatus.CANCELLED) {
+            if (newStatus == TradeStatus.SETTLING || newStatus == TradeStatus.SETTLED
+                    || newStatus == TradeStatus.CANCELLED) {
                 return;
             }
         }

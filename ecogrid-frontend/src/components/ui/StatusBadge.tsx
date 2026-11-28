@@ -4,6 +4,7 @@ import type { TradeStatus, ListingStatus, SettlementStatus, GridNodeStatus, Pros
 const TRADE_STYLES: Record<TradeStatus, { label: string; variant: "neutral" | "emerald" | "cyan" | "amber" | "rose" }> = {
   MATCHED: { label: "Matched", variant: "cyan" },
   TRANSFER: { label: "Transfer", variant: "amber" },
+  SETTLING: { label: "Settling", variant: "amber" },
   SETTLED: { label: "Settled", variant: "emerald" },
   CANCELLED: { label: "Cancelled", variant: "rose" },
 };
@@ -17,6 +18,7 @@ const LISTING_STYLES: Record<ListingStatus, { label: string; variant: "neutral" 
 
 const SETTLEMENT_STYLES: Record<SettlementStatus, { label: string; variant: "neutral" | "emerald" | "cyan" | "amber" | "rose" }> = {
   PENDING: { label: "Pending", variant: "amber" },
+  PROCESSING: { label: "Syncing", variant: "amber" },
   SETTLED: { label: "Settled", variant: "emerald" },
   FAILED: { label: "Failed", variant: "rose" },
 };

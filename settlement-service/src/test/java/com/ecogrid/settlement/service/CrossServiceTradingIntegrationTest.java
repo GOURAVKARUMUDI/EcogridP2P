@@ -82,6 +82,7 @@ class CrossServiceTradingIntegrationTest {
     }
 
     private void cleanUp() {
+        jdbcTemplate.update("DELETE FROM settlement_outbox WHERE trade_id = ?", TRADE_ID);
         jdbcTemplate.update("DELETE FROM wallet_transactions WHERE wallet_id IN (SELECT wallet_id FROM wallets WHERE owner_id IN (?, ?))",
                 SELLER_ID, BUYER_ID);
         jdbcTemplate.update("DELETE FROM wallets WHERE owner_id IN (?, ?)", SELLER_ID, BUYER_ID);
@@ -141,11 +142,11 @@ class CrossServiceTradingIntegrationTest {
     }
 
     @Test
-    @DisplayName("Compensation: Matching Service down after payment -> settlement and both wallet legs roll back")
+    @DisplayName("Compensation: Matching Service down before commit -> no settlement and no wallet movement")
     void settlementRollsBack_whenMatchingServiceUnavailable() {
         walletService.deposit(BUYER_ID, new BigDecimal("100.00"));
         doThrow(new MatchingServiceUnavailableException(new RuntimeException("connection refused")))
-                .when(matchingServiceClient).markTradeSettled(TRADE_ID);
+                .when(matchingServiceClient).markTradeSettling(TRADE_ID);
 
         assertThatThrownBy(() -> settlementService.settle(request(), "BUYER", BUYER_ID))
                 .isInstanceOf(MatchingServiceUnavailableException.class);

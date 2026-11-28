@@ -8,6 +8,7 @@ package com.ecogrid.matching.entity;
 public enum TradeStatus {
     MATCHED,
     TRANSFER,
+    SETTLING,
     SETTLED,
     CANCELLED
 }

@@ -13,7 +13,6 @@ import java.util.List;
  * (e.g. "can this caller edit prosumer 42?").
  */
 import java.util.UUID;
-import java.util.List;
 
 public class ProsumerPrincipal extends User {
 

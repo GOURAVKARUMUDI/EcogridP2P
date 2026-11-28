@@ -8,7 +8,6 @@ import com.ecogrid.prosumer.entity.Role;
 import com.ecogrid.prosumer.security.AuthenticatedPrincipal;
 import com.ecogrid.prosumer.service.AuditLogService;
 import com.ecogrid.prosumer.service.ProsumerService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -55,9 +54,6 @@ class ProsumerControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
     @MockBean
     private ProsumerService prosumerService;
 
@@ -78,7 +74,7 @@ class ProsumerControllerTest {
 
     @Test
     void update_succeeds_forOwner() throws Exception {
-        when(prosumerService.update(eq(USER_1_ID), any())).thenReturn(
+        when(prosumerService.update(eq(USER_1_ID), any(), eq("prosumer@example.com"), eq(USER_1_ID), eq("PROSUMER"))).thenReturn(
                 new ProsumerResponse(USER_1_ID, "Anita Rao Updated", "prosumer@example.com", "NODE-NLR-014",
                         Role.PROSUMER, ProsumerStatus.ACTIVE, Instant.now(), Instant.now()));
 
@@ -145,7 +141,7 @@ class ProsumerControllerTest {
 
     @Test
     void updateStatus_succeeds_forAdmin() throws Exception {
-        when(prosumerService.updateStatus(eq(USER_3_ID), any())).thenReturn(
+        when(prosumerService.updateStatus(eq(USER_3_ID), any(), eq("admin@example.com"), eq(USER_1_ID), eq("ADMIN"))).thenReturn(
                 new ProsumerResponse(USER_3_ID, "Meera Iyer", "buyer@example.com", "NODE-NLR-007",
                         Role.BUYER, ProsumerStatus.DEACTIVATED, Instant.now(), Instant.now()));
 

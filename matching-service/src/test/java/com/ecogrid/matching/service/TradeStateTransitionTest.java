@@ -58,7 +58,7 @@ class TradeStateTransitionTest {
     @DisplayName("Should allow transition from MATCHED to TRANSFER")
     void testMatchedToTransfer_succeeds() {
         Trade trade = createTrade(TradeStatus.MATCHED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.TRANSFER);
@@ -69,7 +69,7 @@ class TradeStateTransitionTest {
     @DisplayName("Should allow transition from TRANSFER to SETTLED")
     void testTransferToSettled_succeeds() {
         Trade trade = createTrade(TradeStatus.TRANSFER);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
@@ -80,7 +80,7 @@ class TradeStateTransitionTest {
     @DisplayName("Should allow direct transition from MATCHED to SETTLED (fast-path settlement)")
     void testMatchedToSettled_succeeds() {
         Trade trade = createTrade(TradeStatus.MATCHED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
@@ -91,7 +91,7 @@ class TradeStateTransitionTest {
     @DisplayName("Should allow transition from MATCHED to CANCELLED")
     void testMatchedToCancelled_succeeds() {
         Trade trade = createTrade(TradeStatus.MATCHED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.CANCELLED);
@@ -102,7 +102,7 @@ class TradeStateTransitionTest {
     @DisplayName("Terminal state violation: Cannot modify SETTLED trade to CANCELLED")
     void testSettledToCancelled_throwsInvalidTransition() {
         Trade trade = createTrade(TradeStatus.SETTLED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
 
         assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.CANCELLED))
                 .isInstanceOf(InvalidTradeStateTransitionException.class)
@@ -113,7 +113,7 @@ class TradeStateTransitionTest {
     @DisplayName("Terminal state violation: Cannot modify SETTLED trade back to MATCHED")
     void testSettledToMatched_throwsInvalidTransition() {
         Trade trade = createTrade(TradeStatus.SETTLED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
 
         assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.MATCHED))
                 .isInstanceOf(InvalidTradeStateTransitionException.class)
@@ -124,7 +124,7 @@ class TradeStateTransitionTest {
     @DisplayName("Terminal state violation: Cannot modify CANCELLED trade to SETTLED")
     void testCancelledToSettled_throwsInvalidTransition() {
         Trade trade = createTrade(TradeStatus.CANCELLED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
 
         assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED))
                 .isInstanceOf(InvalidTradeStateTransitionException.class)
@@ -135,7 +135,7 @@ class TradeStateTransitionTest {
     @DisplayName("Idempotent transition: setting same status succeeds")
     void testIdempotentStatus_succeeds() {
         Trade trade = createTrade(TradeStatus.SETTLED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
@@ -151,7 +151,7 @@ class TradeStateTransitionTest {
         listing.setEnergyAmount(new BigDecimal("10.00"));
         listing.setAvailableAmount(new BigDecimal("0.00"));
         listing.setStatus(com.ecogrid.matching.entity.ListingStatus.FILLED);
-        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
         when(listingRepository.findByIdWithLock(LISTING_ID)).thenReturn(Optional.of(listing));
         when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -159,5 +159,32 @@ class TradeStateTransitionTest {
 
         assertThat(listing.getAvailableAmount()).isEqualByComparingTo("10.00");
         assertThat(listing.getStatus()).isEqualTo(com.ecogrid.matching.entity.ListingStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("Concurrent cancellation guard: Cannot cancel a trade that is SETTLING")
+    void testSettlingToCancelled_throwsInvalidTransition() {
+        Trade trade = createTrade(TradeStatus.SETTLING);
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(trade));
+
+        assertThatThrownBy(() -> tradeService.updateStatus(TRADE_ID, TradeStatus.CANCELLED))
+                .isInstanceOf(InvalidTradeStateTransitionException.class)
+                .hasMessageContaining("cannot move from SETTLING to CANCELLED");
+    }
+
+    @Test
+    @DisplayName("Crash recovery: Stale SETTLING trade after lease expiry is reverted to TRANSFER")
+    void testReleaseStaleSettlingTrades_revertsOrphanedTrade() {
+        Trade stale = createTrade(TradeStatus.SETTLING);
+        when(tradeRepository.findByTradeStatusAndUpdatedAtBefore(
+                org.mockito.ArgumentMatchers.eq(TradeStatus.SETTLING), any(Instant.class)))
+                .thenReturn(java.util.List.of(stale));
+        when(tradeRepository.findByIdWithLock(TRADE_ID)).thenReturn(Optional.of(stale));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        int released = tradeService.releaseStaleSettlingTrades();
+
+        assertThat(released).isEqualTo(1);
+        assertThat(stale.getTradeStatus()).isEqualTo(TradeStatus.TRANSFER);
     }
 }

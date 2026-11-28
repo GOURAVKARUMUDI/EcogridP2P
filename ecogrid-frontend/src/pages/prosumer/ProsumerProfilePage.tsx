@@ -25,7 +25,7 @@ function ReadOnlyRow({ label, value, icon: Icon }: { label: string; value: React
 }
 
 export default function ProsumerProfilePage() {
-  const { prosumer } = useAuth();
+  const { prosumer, updateProsumer } = useAuth();
   const [profile, setProfile] = useState<Prosumer | null>(prosumer);
 
   const [name, setName] = useState(profile?.name ?? "");
@@ -50,6 +50,7 @@ export default function ProsumerProfilePage() {
     try {
       const updated = await prosumerService.update(profile.prosumerId, { name: name.trim(), gridNodeId: gridNodeId.trim() });
       setProfile(updated);
+      updateProsumer(updated);
       setName(updated.name);
       setGridNodeId(updated.gridNodeId);
       setErrors({});

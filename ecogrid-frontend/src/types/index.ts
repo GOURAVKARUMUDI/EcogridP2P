@@ -104,7 +104,7 @@ export interface CreateListingPayload {
   pricePerUnit: number;
 }
 
-export type TradeStatus = "MATCHED" | "TRANSFER" | "SETTLED" | "CANCELLED";
+export type TradeStatus = "MATCHED" | "TRANSFER" | "SETTLING" | "SETTLED" | "CANCELLED";
 
 export interface Trade {
   tradeId: string | number;
@@ -124,7 +124,7 @@ export interface MatchPayload {
   maxPrice: number;
 }
 
-export type SettlementStatus = "PENDING" | "SETTLED" | "FAILED";
+export type SettlementStatus = "PENDING" | "PROCESSING" | "SETTLED" | "FAILED";
 
 export interface Settlement {
   settlementId: string | number;

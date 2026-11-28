@@ -1,6 +1,7 @@
 package com.ecogrid.settlement.controller;
 
 import com.ecogrid.settlement.dto.DepositRequest;
+import com.ecogrid.settlement.dto.PageResponse;
 import com.ecogrid.settlement.dto.WalletResponse;
 import com.ecogrid.settlement.dto.WalletTransactionResponse;
 import com.ecogrid.settlement.security.AccessGuard;
@@ -9,7 +10,6 @@ import com.ecogrid.settlement.service.WalletService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -44,10 +44,10 @@ public class WalletController {
 
     @GetMapping("/transactions")
     @Operation(summary = "Your wallet ledger, newest first (paginated)")
-    public ResponseEntity<Page<WalletTransactionResponse>> transactions(
+    public ResponseEntity<PageResponse<WalletTransactionResponse>> transactions(
             @PageableDefault(size = 20) Pageable pageable,
             @RequestHeader(value = "X-Auth-Prosumer-Id", required = false) UUID caller) {
-        return ResponseEntity.ok(walletService.transactions(requireCaller(caller), pageable));
+        return ResponseEntity.ok(PageResponse.from(walletService.transactions(requireCaller(caller), pageable)));
     }
 
     @PostMapping("/deposit")
@@ -72,12 +72,12 @@ public class WalletController {
 
     @GetMapping("/{ownerId}/transactions")
     @Operation(summary = "View any user's wallet ledger (ADMIN/OPERATOR, read-only)")
-    public ResponseEntity<Page<WalletTransactionResponse>> transactionsOf(
+    public ResponseEntity<PageResponse<WalletTransactionResponse>> transactionsOf(
             @PathVariable UUID ownerId,
             @PageableDefault(size = 20) Pageable pageable,
             @RequestHeader(value = "X-Auth-Role", required = false) String role) {
         AccessGuard.requirePlatformRole(role);
-        return ResponseEntity.ok(walletService.transactions(ownerId, pageable));
+        return ResponseEntity.ok(PageResponse.from(walletService.transactions(ownerId, pageable)));
     }
 
     private static UUID requireCaller(UUID caller) {

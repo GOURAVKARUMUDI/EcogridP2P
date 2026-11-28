@@ -8,7 +8,6 @@ import com.ecogrid.prosumer.exception.DuplicateEmailException;
 import com.ecogrid.prosumer.exception.InvalidCredentialsException;
 import com.ecogrid.prosumer.exception.InvalidSelfRegistrationRoleException;
 import com.ecogrid.prosumer.service.AuthService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -39,9 +38,6 @@ class AuthControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @Autowired
-    private ObjectMapper objectMapper;
 
     @MockBean
     private AuthService authService;

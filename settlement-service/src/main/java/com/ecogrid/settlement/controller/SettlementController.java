@@ -1,5 +1,6 @@
 package com.ecogrid.settlement.controller;
 
+import com.ecogrid.settlement.dto.PageResponse;
 import com.ecogrid.settlement.dto.SettlementRequest;
 import com.ecogrid.settlement.dto.SettlementResponse;
 import com.ecogrid.settlement.dto.VerifyResponse;
@@ -9,7 +10,6 @@ import com.ecogrid.settlement.service.SettlementService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -44,12 +44,12 @@ public class SettlementController {
 
     @GetMapping
     @Operation(summary = "Platform-wide settlement ledger, paginated, newest first, optional status filter (ADMIN/OPERATOR only)")
-    public ResponseEntity<Page<SettlementResponse>> findAll(
+    public ResponseEntity<PageResponse<SettlementResponse>> findAll(
             @PageableDefault(size = 50, sort = "completedAt", direction = Sort.Direction.DESC) Pageable pageable,
             @RequestParam(required = false) SettlementStatus status,
             @RequestHeader(value = "X-Auth-Role", required = false) String callerRole) {
         AccessGuard.requirePlatformRole(callerRole);
-        return ResponseEntity.ok(settlementService.findAll(pageable, status));
+        return ResponseEntity.ok(PageResponse.from(settlementService.findAll(pageable, status)));
     }
 
     @GetMapping("/{id}")

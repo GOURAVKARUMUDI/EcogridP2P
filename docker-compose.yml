@@ -1,5 +1,3 @@
-version: "3.9"
-
 # EcoGrid P2P — full stack: PostgreSQL, Eureka, API Gateway, and the four
 # business microservices. Run: `cp .env.example .env` (fill in real values)
 # then `docker compose up --build`. See docs/deployment.md for details.

@@ -1,5 +1,6 @@
 package com.ecogrid.telemetry.controller;
 
+import com.ecogrid.telemetry.dto.PageResponse;
 import com.ecogrid.telemetry.dto.TelemetryRequest;
 import com.ecogrid.telemetry.dto.TelemetryResponse;
 import com.ecogrid.telemetry.security.AccessGuard;
@@ -7,7 +8,6 @@ import com.ecogrid.telemetry.service.TelemetryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -48,13 +48,13 @@ public class TelemetryController {
 
     @GetMapping("/{prosumerId}")
     @Operation(summary = "Get telemetry history for a prosumer (paginated, newest first — owner, ADMIN, or OPERATOR)")
-    public ResponseEntity<Page<TelemetryResponse>> history(
+    public ResponseEntity<PageResponse<TelemetryResponse>> history(
             @PathVariable UUID prosumerId,
             @PageableDefault(size = 50, sort = "recordedAt", direction = Sort.Direction.DESC) Pageable pageable,
             @RequestHeader(value = "X-Auth-Role", required = false) String callerRole,
             @RequestHeader(value = "X-Auth-Prosumer-Id", required = false) String callerProsumerId) {
         AccessGuard.requireOwnerOrPlatformRole(callerRole, callerProsumerId, prosumerId);
-        return ResponseEntity.ok(telemetryService.history(prosumerId, pageable));
+        return ResponseEntity.ok(PageResponse.from(telemetryService.history(prosumerId, pageable)));
     }
 
     @GetMapping("/{prosumerId}/latest")
@@ -69,10 +69,10 @@ public class TelemetryController {
 
     @GetMapping
     @Operation(summary = "Platform-wide telemetry feed, paginated, newest first (ADMIN/OPERATOR only)")
-    public ResponseEntity<Page<TelemetryResponse>> allReadings(
+    public ResponseEntity<PageResponse<TelemetryResponse>> allReadings(
             @PageableDefault(size = 100, sort = "recordedAt", direction = Sort.Direction.DESC) Pageable pageable,
             @RequestHeader(value = "X-Auth-Role", required = false) String callerRole) {
         AccessGuard.requirePlatformRole(callerRole);
-        return ResponseEntity.ok(telemetryService.allReadings(pageable));
+        return ResponseEntity.ok(PageResponse.from(telemetryService.allReadings(pageable)));
     }
 }

@@ -169,10 +169,13 @@ public class MatchingController {
             @RequestHeader(value = "X-Auth-Prosumer-Id", required = false) String callerProsumerId,
             @RequestHeader(value = "X-Internal-Token", required = false) String internalCallerToken) {
         if (!isTrustedInternalCall(internalCallerToken)) {
-            if (request.getTradeStatus() == TradeStatus.SETTLED) {
-                throw new ForbiddenException("Only the Settlement service may mark a trade SETTLED; use POST /api/settlement");
+            if (request.getTradeStatus() == TradeStatus.SETTLED || request.getTradeStatus() == TradeStatus.SETTLING) {
+                throw new ForbiddenException("Only the Settlement service may mark a trade SETTLING or SETTLED; use POST /api/settlement");
             }
             TradeResponse current = tradeService.findById(id);
+            if (current.getTradeStatus() == TradeStatus.SETTLING) {
+                throw new ForbiddenException("Trade is currently settling and cannot be modified by external callers");
+            }
             AccessGuard.requireTradePartyOrPlatformRole(callerRole, callerProsumerId, current.getSellerId(), current.getBuyerId(),
                     "Only a party to this trade, or ADMIN/OPERATOR, may change its status");
         }

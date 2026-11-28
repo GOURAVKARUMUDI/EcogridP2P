@@ -13,7 +13,7 @@ import type { NormalizedApiError } from "@/services/api";
 import type { Prosumer } from "@/types";
 
 export default function BuyerProfilePage() {
-  const { prosumer } = useAuth();
+  const { prosumer, updateProsumer } = useAuth();
   const [profile, setProfile] = useState<Prosumer | null>(prosumer);
   const [name, setName] = useState(profile?.name ?? "");
   const [gridNodeId, setGridNodeId] = useState(profile?.gridNodeId ?? "");
@@ -37,6 +37,7 @@ export default function BuyerProfilePage() {
     try {
       const updated = await prosumerService.update(profile.prosumerId, { name: name.trim(), gridNodeId: gridNodeId.trim() });
       setProfile(updated);
+      updateProsumer(updated);
       setName(updated.name);
       setGridNodeId(updated.gridNodeId);
       toast.success("Profile updated");

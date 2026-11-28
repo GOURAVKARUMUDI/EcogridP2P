@@ -1,6 +1,7 @@
 package com.ecogrid.prosumer.controller;
 
 import com.ecogrid.prosumer.dto.AuditLogResponse;
+import com.ecogrid.prosumer.dto.PageResponse;
 import com.ecogrid.prosumer.dto.ProsumerResponse;
 import com.ecogrid.prosumer.dto.RegisterRequest;
 import com.ecogrid.prosumer.dto.UpdateProsumerRequest;
@@ -11,7 +12,6 @@ import com.ecogrid.prosumer.service.ProsumerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -41,9 +41,9 @@ public class ProsumerController {
 
     @GetMapping
     @Operation(summary = "List all prosumers, paginated (ADMIN/OPERATOR — platform user directory)")
-    public ResponseEntity<Page<ProsumerResponse>> findAll(Pageable pageable, Authentication authentication) {
+    public ResponseEntity<PageResponse<ProsumerResponse>> findAll(Pageable pageable, Authentication authentication) {
         requireAnyRole(authentication, DIRECTORY_ROLES);
-        return ResponseEntity.ok(prosumerService.findAll(pageable));
+        return ResponseEntity.ok(PageResponse.from(prosumerService.findAll(pageable)));
     }
 
     @GetMapping("/{id}")
@@ -57,8 +57,9 @@ public class ProsumerController {
     @Operation(summary = "Create a prosumer account, including ADMIN/OPERATOR accounts (ADMIN only)")
     public ResponseEntity<ProsumerResponse> create(@Valid @RequestBody RegisterRequest request,
                                                      Authentication authentication) {
-        requireRole(authentication, "ADMIN");
-        return ResponseEntity.status(HttpStatus.CREATED).body(prosumerService.create(request));
+        AuthenticatedPrincipal actor = requireRole(authentication, "ADMIN");
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(prosumerService.create(request, actor.email(), actor.prosumerId(), actor.role()));
     }
 
     @PutMapping("/{id}")
@@ -66,8 +67,8 @@ public class ProsumerController {
     public ResponseEntity<ProsumerResponse> update(@PathVariable UUID id,
                                                       @Valid @RequestBody UpdateProsumerRequest request,
                                                       Authentication authentication) {
-        requireOwnerOrAdmin(authentication, id);
-        return ResponseEntity.ok(prosumerService.update(id, request));
+        AuthenticatedPrincipal actor = requireOwnerOrAdmin(authentication, id);
+        return ResponseEntity.ok(prosumerService.update(id, request, actor.email(), actor.prosumerId(), actor.role()));
     }
 
     @PatchMapping("/{id}/status")
@@ -75,46 +76,48 @@ public class ProsumerController {
     public ResponseEntity<ProsumerResponse> updateStatus(@PathVariable UUID id,
                                                             @Valid @RequestBody UpdateStatusRequest request,
                                                             Authentication authentication) {
-        requireRole(authentication, "ADMIN");
-        return ResponseEntity.ok(prosumerService.updateStatus(id, request));
+        AuthenticatedPrincipal actor = requireRole(authentication, "ADMIN");
+        return ResponseEntity.ok(prosumerService.updateStatus(id, request, actor.email(), actor.prosumerId(), actor.role()));
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a prosumer (ADMIN)")
     public ResponseEntity<Void> delete(@PathVariable UUID id, Authentication authentication) {
-        requireRole(authentication, "ADMIN");
-        prosumerService.delete(id);
+        AuthenticatedPrincipal actor = requireRole(authentication, "ADMIN");
+        prosumerService.delete(id, actor.email(), actor.prosumerId(), actor.role());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/admin/audit-logs")
     @Operation(summary = "Platform audit trail: auth events and admin actions (ADMIN only)")
-    public ResponseEntity<Page<AuditLogResponse>> auditLogs(
+    public ResponseEntity<PageResponse<AuditLogResponse>> auditLogs(
             @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             Authentication authentication) {
         requireRole(authentication, "ADMIN");
-        return ResponseEntity.ok(auditLogService.findAll(pageable));
+        return ResponseEntity.ok(PageResponse.from(auditLogService.findAll(pageable)));
     }
 
-    private void requireRole(Authentication authentication, String role) {
+    private AuthenticatedPrincipal requireRole(Authentication authentication, String role) {
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedPrincipal principal)
                 || !role.equals(principal.role())) {
             throw new AccessDeniedException("Requires role " + role);
         }
+        return principal;
     }
 
-    private void requireAnyRole(Authentication authentication, Set<String> roles) {
+    private AuthenticatedPrincipal requireAnyRole(Authentication authentication, Set<String> roles) {
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedPrincipal principal)
                 || !roles.contains(principal.role())) {
             throw new AccessDeniedException("Requires one of roles " + roles);
         }
+        return principal;
     }
 
-    private void requireOwnerOrAdmin(Authentication authentication, UUID targetProsumerId) {
-        requireOwnerOrAnyRole(authentication, targetProsumerId, Set.of("ADMIN"));
+    private AuthenticatedPrincipal requireOwnerOrAdmin(Authentication authentication, UUID targetProsumerId) {
+        return requireOwnerOrAnyRole(authentication, targetProsumerId, Set.of("ADMIN"));
     }
 
-    private void requireOwnerOrAnyRole(Authentication authentication, UUID targetProsumerId, Set<String> roles) {
+    private AuthenticatedPrincipal requireOwnerOrAnyRole(Authentication authentication, UUID targetProsumerId, Set<String> roles) {
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedPrincipal principal)) {
             throw new AccessDeniedException("Authentication required");
         }
@@ -123,5 +126,6 @@ public class ProsumerController {
         if (!isOwner && !hasPrivilegedRole) {
             throw new AccessDeniedException("Only the owner or " + roles + " may perform this action");
         }
+        return principal;
     }
 }

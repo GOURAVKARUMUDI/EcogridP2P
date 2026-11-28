@@ -9,6 +9,7 @@ import com.ecogrid.settlement.entity.Settlement;
 import com.ecogrid.settlement.entity.SettlementStatus;
 import com.ecogrid.settlement.exception.SettlementConflictException;
 import com.ecogrid.settlement.exception.SettlementNotFoundException;
+import com.ecogrid.settlement.repository.SettlementOutboxRepository;
 import com.ecogrid.settlement.repository.SettlementRepository;
 import com.ecogrid.settlement.security.AccessGuard;
 import com.ecogrid.settlement.util.TransactionHashGenerator;
@@ -20,40 +21,48 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-
-/**
- * Settles a matched trade (FR-08): fetches the trade's immutable details from
- * Matching Service (over Eureka + load balancing), computes a SHA-256
- * transaction hash over those details plus the settlement amount/timestamp,
- * persists the settlement, and closes the trade's lifecycle back in Matching
- * Service. This is a real cross-service workflow, not a static response.
- */
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+/**
+ * Settles a matched trade (FR-08) using a transactional outbox pattern:
+ * 1. Fetches trade details from Matching Service and transitions trade to SETTLING
+ *    (preventing concurrent cancellation).
+ * 2. Commits settlement (PROCESSING), buyer debit, seller credit, wallet ledger
+ *    entries, and a PENDING outbox event in ONE atomic local PostgreSQL transaction.
+ * 3. After commit, relays SETTLED to Matching Service via {@link SettlementOutboxProcessor},
+ *    transitioning settlement to SETTLED only once remote confirmation succeeds.
+ */
 @Service
 public class SettlementService {
 
     private final SettlementRepository settlementRepository;
+    private final SettlementOutboxRepository outboxRepository;
     private final MatchingServiceClient matchingServiceClient;
     private final TransactionHashGenerator hashGenerator;
-    private final WalletService walletService;
+    private final SettlementTransactionHelper txHelper;
+    private final SettlementOutboxProcessor outboxProcessor;
 
     public SettlementService(SettlementRepository settlementRepository,
-                              MatchingServiceClient matchingServiceClient,
-                              TransactionHashGenerator hashGenerator,
-                              WalletService walletService) {
+                             SettlementOutboxRepository outboxRepository,
+                             MatchingServiceClient matchingServiceClient,
+                             TransactionHashGenerator hashGenerator,
+                             SettlementTransactionHelper txHelper,
+                             SettlementOutboxProcessor outboxProcessor) {
         this.settlementRepository = settlementRepository;
+        this.outboxRepository = outboxRepository;
         this.matchingServiceClient = matchingServiceClient;
         this.hashGenerator = hashGenerator;
-        this.walletService = walletService;
+        this.txHelper = txHelper;
+        this.outboxProcessor = outboxProcessor;
     }
 
-    @Transactional
     public SettlementResponse settle(SettlementRequest request, String callerRole, UUID callerProsumerId) {
         TradeDetails trade = matchingServiceClient.getTrade(request.getTradeId());
         AccessGuard.requireTradePartyOrPlatformRole(callerRole, callerProsumerId, trade.sellerId(), trade.buyerId());
 
-        if (settlementRepository.findByTradeId(trade.tradeId()).isPresent() || "SETTLED".equalsIgnoreCase(trade.tradeStatus())) {
+        if (settlementRepository.findByTradeId(trade.tradeId()).isPresent()
+                || "SETTLED".equalsIgnoreCase(trade.tradeStatus())) {
             throw new SettlementConflictException("Trade " + trade.tradeId() + " has already been settled");
         }
 
@@ -65,30 +74,34 @@ public class SettlementService {
                     "transferAmount does not match the amount due for this trade (" + transferAmount.toPlainString() + ")");
         }
 
-        Instant completedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        // Acquire settlement lock on the trade in Matching Service so concurrent
+        // cancellation is rejected while local wallet + settlement commit runs.
+        matchingServiceClient.markTradeSettling(trade.tradeId());
+
+        Instant completedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),
                 transferAmount, completedAt);
 
-        Settlement settlement = new Settlement();
-        settlement.setTradeId(trade.tradeId());
-        settlement.setTransferAmount(transferAmount);
-        settlement.setSettlementStatus(SettlementStatus.SETTLED);
-        settlement.setTransactionHash(transactionHash);
-        settlement.setCompletedAt(completedAt);
+        // Single local PostgreSQL transaction: settlement (PROCESSING) + wallet transfer + outbox (PENDING).
+        // If local commit fails (e.g. insufficient wallet balance), release the SETTLING lock in Matching.
+        Settlement committed;
+        try {
+            committed = txHelper.commitSettlementWithOutbox(trade, transferAmount, transactionHash, completedAt);
+        } catch (RuntimeException ex) {
+            try {
+                matchingServiceClient.revertTradeSettling(trade.tradeId(), trade.tradeStatus());
+            } catch (RuntimeException ignored) {
+                // Best-effort lock release; original exception takes precedence
+            }
+            throw ex;
+        }
 
-        Settlement saved = settlementRepository.save(settlement);
-
-        // Simulated payment: debit buyer, credit seller (throws 409 if the buyer can't afford it).
-        walletService.transferForTrade(trade.buyerId(), trade.sellerId(), transferAmount, trade.tradeId(), saved.getSettlementId());
-
-        // Close the loop: tell Matching Service this trade is now settled. If this
-        // call fails, the exception rolls back the settlement row AND both wallet
-        // legs above (one local transaction), so nothing is half-applied here.
-        matchingServiceClient.markTradeSettled(trade.tradeId());
-
-        return toResponse(saved);
+        // Post-commit delivery: sends SETTLED to Matching Service; on success marks SETTLED,
+        // otherwise remains PROCESSING with a PENDING outbox event for exponential-backoff retry.
+        Settlement latest = outboxProcessor.deliverBySettlementId(committed.getSettlementId());
+        return toResponse(latest);
     }
 
     @Transactional(readOnly = true)
@@ -107,7 +120,6 @@ public class SettlementService {
         return toResponse(settlement);
     }
 
-    /** Settlement amounts are private financial data: trade parties and ADMIN/OPERATOR only. */
     private TradeDetails requireCanView(UUID tradeId, String callerRole, UUID callerProsumerId) {
         TradeDetails trade = matchingServiceClient.getTrade(tradeId);
         AccessGuard.requireTradePartyOrPlatformRole(callerRole, callerProsumerId, trade.sellerId(), trade.buyerId(),
@@ -124,12 +136,12 @@ public class SettlementService {
     }
 
     /**
-     * Re-runs the settlement workflow for a settlement that isn't already
-     * SETTLED (e.g. a PENDING/FAILED record) — ADMIN/OPERATOR only, wired to
-     * the Admin Console's "Retry settlement" action. A settlement that already
-     * completed is left untouched: retrying it would double-write history.
+     * Reconciles a non-SETTLED settlement (ADMIN/OPERATOR only):
+     * - If an outbox row already exists (wallet transfer already committed), re-arms
+     *   and delivers the outbox event without double-debiting wallets.
+     * - If a legacy PENDING/FAILED settlement has no outbox row yet, completes the
+     *   local wallet + outbox commit and delivers it.
      */
-    @Transactional
     public SettlementResponse retry(UUID settlementId) {
         Settlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new SettlementNotFoundException("No settlement found with id " + settlementId));
@@ -137,26 +149,27 @@ public class SettlementService {
             throw new SettlementConflictException("Settlement " + settlementId + " is already SETTLED");
         }
 
+        if (outboxRepository.findBySettlementId(settlementId).isPresent()) {
+            txHelper.resetOutboxForImmediateRetry(settlementId);
+            Settlement reconciled = outboxProcessor.deliverBySettlementId(settlementId);
+            return toResponse(reconciled);
+        }
+
         TradeDetails trade = matchingServiceClient.getTrade(settlement.getTradeId());
         requireNotCancelled(trade);
+        matchingServiceClient.markTradeSettling(trade.tradeId());
+
         BigDecimal transferAmount = amountDue(trade);
-        Instant completedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Instant completedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),
                 transferAmount, completedAt);
 
-        settlement.setTransferAmount(transferAmount);
-
-        settlement.setSettlementStatus(SettlementStatus.SETTLED);
-        settlement.setTransactionHash(transactionHash);
-        settlement.setCompletedAt(completedAt);
-        Settlement saved = settlementRepository.save(settlement);
-
-        walletService.transferForTrade(trade.buyerId(), trade.sellerId(), transferAmount, trade.tradeId(), saved.getSettlementId());
-        matchingServiceClient.markTradeSettled(trade.tradeId());
-
-        return toResponse(saved);
+        Settlement committed = txHelper.commitRetryWithOutbox(
+                settlementId, trade, transferAmount, transactionHash, completedAt);
+        Settlement latest = outboxProcessor.deliverBySettlementId(committed.getSettlementId());
+        return toResponse(latest);
     }
 
     @Transactional(readOnly = true)
@@ -174,7 +187,6 @@ public class SettlementService {
         return new VerifyResponse(settlementId, verified, settlement.getTransactionHash(), recomputed);
     }
 
-    /** The server, never the caller, decides what a trade costs: energy x clearing price, to 2 decimals. */
     private BigDecimal amountDue(TradeDetails trade) {
         return trade.energyAmount().multiply(trade.clearingPrice()).setScale(2, RoundingMode.HALF_UP);
     }

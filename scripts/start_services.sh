@@ -14,20 +14,32 @@ echo " Starting EcoGrid P2P Microservices Architecture"
 echo "=========================================================="
 
 # Check PostgreSQL connectivity on port 5432 or 5433
-if nc -z localhost 5432 2>/dev/null; then
+PG_5432_UP=0
+PG_5433_UP=0
+nc -z localhost 5432 2>/dev/null && PG_5432_UP=1
+nc -z localhost 5433 2>/dev/null && PG_5433_UP=1
+
+if [ -n "${DB_PORT:-}" ]; then
+    PG_PORT="$DB_PORT"
+elif [ "$PG_5432_UP" -eq 1 ]; then
     PG_PORT=5432
-elif nc -z localhost 5433 2>/dev/null; then
+elif [ "$PG_5433_UP" -eq 1 ]; then
     PG_PORT=5433
 else
-    PG_PORT="${DB_PORT:-5432}"
+    PG_PORT=5432
 fi
 export DB_PORT="$PG_PORT"
 echo "--> Checking PostgreSQL connection on localhost:${PG_PORT}..."
 if nc -z localhost "$PG_PORT" 2>/dev/null; then
     echo "    [OK] PostgreSQL detected on port ${PG_PORT}."
+    if [ "$PG_5432_UP" -eq 1 ] && [ "$PG_5433_UP" -eq 1 ]; then
+        echo "    [WARN] Multiple PostgreSQL clusters detected (ports 5432 AND 5433)."
+        echo "    [WARN] Microservices are connecting to localhost:${PG_PORT} (ecogrid_p2p)."
+        echo "    [WARN] Point pgAdmin / DBeaver / psql to port ${PG_PORT} (or run: python3 scripts/db_connectivity_diagnostic.py)."
+    fi
 else
     echo "    [WARN] PostgreSQL not responding on port ${PG_PORT}."
-    echo "    Ensure PostgreSQL 16 is running on port ${PG_PORT}."
+    echo "    Ensure PostgreSQL is running on port ${PG_PORT}."
 fi
 
 # 1. Start Eureka Server (Port 8761)

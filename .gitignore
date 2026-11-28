@@ -32,7 +32,13 @@ ecogrid-frontend/node_modules/
 ecogrid-frontend/dist/
 ecogrid-frontend/.vite/
 ecogrid-frontend/*.local
+ecogrid-frontend/test-results/
+ecogrid-frontend/playwright-report/
 npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
 
 # Database
 *.mv.db

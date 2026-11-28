@@ -15,6 +15,7 @@ interface AuthContextValue {
   /** Resolves with the freshly-logged-in prosumer (including role) so callers can redirect immediately. */
   login: (payload: LoginPayload) => Promise<Prosumer>;
   register: (payload: RegisterPayload) => Promise<Prosumer>;
+  updateProsumer: (updated: Prosumer) => void;
   logout: () => void;
 }
 
@@ -62,6 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  function updateProsumer(updated: Prosumer) {
+    setProsumer(updated);
+  }
+
   function logout() {
     setStoredToken(null);
     localStorage.removeItem(PROSUMER_KEY);
@@ -77,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading,
       login,
       register,
+      updateProsumer,
       logout,
     }),
     [prosumer, token, isLoading]
