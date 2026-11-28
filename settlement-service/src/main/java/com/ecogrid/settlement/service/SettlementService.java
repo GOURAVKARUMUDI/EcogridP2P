@@ -17,6 +17,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 /**
@@ -34,13 +36,16 @@ public class SettlementService {
     private final SettlementRepository settlementRepository;
     private final MatchingServiceClient matchingServiceClient;
     private final TransactionHashGenerator hashGenerator;
+    private final WalletService walletService;
 
     public SettlementService(SettlementRepository settlementRepository,
                               MatchingServiceClient matchingServiceClient,
-                              TransactionHashGenerator hashGenerator) {
+                              TransactionHashGenerator hashGenerator,
+                              WalletService walletService) {
         this.settlementRepository = settlementRepository;
         this.matchingServiceClient = matchingServiceClient;
         this.hashGenerator = hashGenerator;
+        this.walletService = walletService;
     }
 
     @Transactional
@@ -52,37 +57,62 @@ public class SettlementService {
             throw new SettlementConflictException("Trade " + trade.tradeId() + " has already been settled");
         }
 
+        requireNotCancelled(trade);
+
+        BigDecimal transferAmount = amountDue(trade);
+        if (request.getTransferAmount() != null && request.getTransferAmount().compareTo(transferAmount) != 0) {
+            throw new IllegalArgumentException(
+                    "transferAmount does not match the amount due for this trade (" + transferAmount.toPlainString() + ")");
+        }
+
         Instant completedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),
-                request.getTransferAmount(), completedAt);
+                transferAmount, completedAt);
 
         Settlement settlement = new Settlement();
         settlement.setTradeId(trade.tradeId());
-        settlement.setTransferAmount(request.getTransferAmount());
+        settlement.setTransferAmount(transferAmount);
         settlement.setSettlementStatus(SettlementStatus.SETTLED);
         settlement.setTransactionHash(transactionHash);
         settlement.setCompletedAt(completedAt);
 
         Settlement saved = settlementRepository.save(settlement);
 
-        // Close the loop: tell Matching Service this trade is now settled.
+        // Simulated payment: debit buyer, credit seller (throws 409 if the buyer can't afford it).
+        walletService.transferForTrade(trade.buyerId(), trade.sellerId(), transferAmount, trade.tradeId(), saved.getSettlementId());
+
+        // Close the loop: tell Matching Service this trade is now settled. If this
+        // call fails, the exception rolls back the settlement row AND both wallet
+        // legs above (one local transaction), so nothing is half-applied here.
         matchingServiceClient.markTradeSettled(trade.tradeId());
 
         return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
-    public SettlementResponse findById(UUID id) {
-        return toResponse(settlementRepository.findById(id)
-                .orElseThrow(() -> new SettlementNotFoundException("No settlement found with id " + id)));
+    public SettlementResponse findById(UUID id, String callerRole, UUID callerProsumerId) {
+        Settlement settlement = settlementRepository.findById(id)
+                .orElseThrow(() -> new SettlementNotFoundException("No settlement found with id " + id));
+        requireCanView(settlement.getTradeId(), callerRole, callerProsumerId);
+        return toResponse(settlement);
     }
 
     @Transactional(readOnly = true)
-    public SettlementResponse findByTradeId(UUID tradeId) {
-        return toResponse(settlementRepository.findByTradeId(tradeId)
-                .orElseThrow(() -> new SettlementNotFoundException("No settlement found for trade " + tradeId)));
+    public SettlementResponse findByTradeId(UUID tradeId, String callerRole, UUID callerProsumerId) {
+        Settlement settlement = settlementRepository.findByTradeId(tradeId)
+                .orElseThrow(() -> new SettlementNotFoundException("No settlement found for trade " + tradeId));
+        requireCanView(tradeId, callerRole, callerProsumerId);
+        return toResponse(settlement);
+    }
+
+    /** Settlement amounts are private financial data: trade parties and ADMIN/OPERATOR only. */
+    private TradeDetails requireCanView(UUID tradeId, String callerRole, UUID callerProsumerId) {
+        TradeDetails trade = matchingServiceClient.getTrade(tradeId);
+        AccessGuard.requireTradePartyOrPlatformRole(callerRole, callerProsumerId, trade.sellerId(), trade.buyerId(),
+                "Only a party to this trade, or ADMIN/OPERATOR, may view its settlement");
+        return trade;
     }
 
     @Transactional(readOnly = true)
@@ -108,28 +138,33 @@ public class SettlementService {
         }
 
         TradeDetails trade = matchingServiceClient.getTrade(settlement.getTradeId());
+        requireNotCancelled(trade);
+        BigDecimal transferAmount = amountDue(trade);
         Instant completedAt = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         String transactionHash = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),
-                settlement.getTransferAmount(), completedAt);
+                transferAmount, completedAt);
+
+        settlement.setTransferAmount(transferAmount);
 
         settlement.setSettlementStatus(SettlementStatus.SETTLED);
         settlement.setTransactionHash(transactionHash);
         settlement.setCompletedAt(completedAt);
         Settlement saved = settlementRepository.save(settlement);
 
+        walletService.transferForTrade(trade.buyerId(), trade.sellerId(), transferAmount, trade.tradeId(), saved.getSettlementId());
         matchingServiceClient.markTradeSettled(trade.tradeId());
 
         return toResponse(saved);
     }
 
     @Transactional(readOnly = true)
-    public VerifyResponse verify(UUID settlementId) {
+    public VerifyResponse verify(UUID settlementId, String callerRole, UUID callerProsumerId) {
         Settlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new SettlementNotFoundException("No settlement found with id " + settlementId));
 
-        TradeDetails trade = matchingServiceClient.getTrade(settlement.getTradeId());
+        TradeDetails trade = requireCanView(settlement.getTradeId(), callerRole, callerProsumerId);
         String recomputed = hashGenerator.generate(
                 trade.tradeId(), trade.sellerId(), trade.buyerId(),
                 trade.energyAmount(), trade.clearingPrice(),
@@ -137,6 +172,17 @@ public class SettlementService {
 
         boolean verified = recomputed.equals(settlement.getTransactionHash());
         return new VerifyResponse(settlementId, verified, settlement.getTransactionHash(), recomputed);
+    }
+
+    /** The server, never the caller, decides what a trade costs: energy x clearing price, to 2 decimals. */
+    private BigDecimal amountDue(TradeDetails trade) {
+        return trade.energyAmount().multiply(trade.clearingPrice()).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private void requireNotCancelled(TradeDetails trade) {
+        if ("CANCELLED".equalsIgnoreCase(trade.tradeStatus())) {
+            throw new SettlementConflictException("Trade " + trade.tradeId() + " is cancelled and cannot be settled");
+        }
     }
 
     private SettlementResponse toResponse(Settlement settlement) {

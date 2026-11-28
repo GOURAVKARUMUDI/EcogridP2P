@@ -34,7 +34,7 @@ public class SettlementController {
     }
 
     @PostMapping
-    @Operation(summary = "Settle a matched trade and generate its transaction hash (a party to the trade, or ADMIN/OPERATOR)")
+    @Operation(summary = "Settle a trade: server computes amount = kWh x price, debits the buyer's simulated wallet, credits the seller, stores a SHA-256 hash (a party to the trade, or ADMIN/OPERATOR)")
     public ResponseEntity<SettlementResponse> settle(
             @Valid @RequestBody SettlementRequest request,
             @RequestHeader(value = "X-Auth-Role", required = false) String callerRole,
@@ -53,21 +53,30 @@ public class SettlementController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get a settlement by id")
-    public ResponseEntity<SettlementResponse> findById(@PathVariable UUID id) {
-        return ResponseEntity.ok(settlementService.findById(id));
+    @Operation(summary = "Get a settlement by id (a party to the trade, or ADMIN/OPERATOR)")
+    public ResponseEntity<SettlementResponse> findById(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-Auth-Role", required = false) String callerRole,
+            @RequestHeader(value = "X-Auth-Prosumer-Id", required = false) UUID callerProsumerId) {
+        return ResponseEntity.ok(settlementService.findById(id, callerRole, callerProsumerId));
     }
 
     @GetMapping("/trade/{tradeId}")
-    @Operation(summary = "Get the settlement for a given trade")
-    public ResponseEntity<SettlementResponse> findByTradeId(@PathVariable UUID tradeId) {
-        return ResponseEntity.ok(settlementService.findByTradeId(tradeId));
+    @Operation(summary = "Get the settlement for a given trade (a party to the trade, or ADMIN/OPERATOR)")
+    public ResponseEntity<SettlementResponse> findByTradeId(
+            @PathVariable UUID tradeId,
+            @RequestHeader(value = "X-Auth-Role", required = false) String callerRole,
+            @RequestHeader(value = "X-Auth-Prosumer-Id", required = false) UUID callerProsumerId) {
+        return ResponseEntity.ok(settlementService.findByTradeId(tradeId, callerRole, callerProsumerId));
     }
 
     @GetMapping("/{id}/verify")
     @Operation(summary = "Recompute the SHA-256 hash and confirm the settlement record hasn't been altered")
-    public ResponseEntity<VerifyResponse> verify(@PathVariable UUID id) {
-        return ResponseEntity.ok(settlementService.verify(id));
+    public ResponseEntity<VerifyResponse> verify(
+            @PathVariable UUID id,
+            @RequestHeader(value = "X-Auth-Role", required = false) String callerRole,
+            @RequestHeader(value = "X-Auth-Prosumer-Id", required = false) UUID callerProsumerId) {
+        return ResponseEntity.ok(settlementService.verify(id, callerRole, callerProsumerId));
     }
 
     @PatchMapping("/{id}/retry")

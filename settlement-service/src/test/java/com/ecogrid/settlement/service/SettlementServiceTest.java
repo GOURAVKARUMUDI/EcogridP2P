@@ -46,6 +46,8 @@ class SettlementServiceTest {
     private MatchingServiceClient matchingServiceClient;
     @Mock
     private TransactionHashGenerator hashGenerator;
+    @Mock
+    private WalletService walletService;
 
     @InjectMocks
     private SettlementService settlementService;
@@ -82,6 +84,10 @@ class SettlementServiceTest {
         assertThat(response.getSettlementStatus()).isEqualTo(SettlementStatus.SETTLED);
 
         verify(matchingServiceClient).markTradeSettled(TRADE_101_ID);
+        // Simulated payment of the server-computed 5 kWh x 6.00 = 30.00 from buyer to seller.
+        verify(walletService).transferForTrade(eq(BUYER_2_ID), eq(SELLER_1_ID),
+                org.mockito.ArgumentMatchers.argThat(a -> a.compareTo(new BigDecimal("30.00")) == 0),
+                eq(TRADE_101_ID), eq(SETTLEMENT_55_ID));
     }
 
     @Test
@@ -154,7 +160,7 @@ class SettlementServiceTest {
         when(hashGenerator.generate(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn("abc123hash");
 
-        VerifyResponse response = settlementService.verify(SETTLEMENT_55_ID);
+        VerifyResponse response = settlementService.verify(SETTLEMENT_55_ID, "ADMIN", null);
 
         assertThat(response.isVerified()).isTrue();
     }
@@ -173,8 +179,86 @@ class SettlementServiceTest {
         when(hashGenerator.generate(any(), any(), any(), any(), any(), any(), any()))
                 .thenReturn("different-hash");
 
-        VerifyResponse response = settlementService.verify(SETTLEMENT_55_ID);
+        VerifyResponse response = settlementService.verify(SETTLEMENT_55_ID, "ADMIN", null);
 
         assertThat(response.isVerified()).isFalse();
+    }
+
+    @Test
+    void settle_rejectsAmountThatDiffersFromAmountDue() {
+        SettlementRequest request = new SettlementRequest();
+        request.setTradeId(TRADE_101_ID);
+        request.setTransferAmount(new BigDecimal("0.01"));
+
+        when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(trade);
+
+        assertThatThrownBy(() -> settlementService.settle(request, "BUYER", BUYER_2_ID))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("30.00");
+
+        verify(settlementRepository, never()).save(any());
+        verify(matchingServiceClient, never()).markTradeSettled(any());
+    }
+
+    @Test
+    void settle_calculatesAmountRoundedHalfUp_whenCallerOmitsIt() {
+        SettlementRequest request = new SettlementRequest();
+        request.setTradeId(TRADE_101_ID);
+        TradeDetails fractional = new TradeDetails(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID,
+                new BigDecimal("1.500"), new BigDecimal("6.3500"), "TRANSFER", Instant.now(), Instant.now());
+
+        when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(fractional);
+        when(hashGenerator.generate(any(), any(), any(), any(), any(), any(), any())).thenReturn("hash");
+        when(settlementRepository.save(any(Settlement.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        SettlementResponse response = settlementService.settle(request, "BUYER", BUYER_2_ID);
+
+        assertThat(response.getTransferAmount()).isEqualByComparingTo("9.53");
+    }
+
+    @Test
+    void settle_throwsConflict_whenTradeCancelled() {
+        SettlementRequest request = new SettlementRequest();
+        request.setTradeId(TRADE_101_ID);
+        TradeDetails cancelled = new TradeDetails(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID,
+                new BigDecimal("5.000"), new BigDecimal("6.00"), "CANCELLED", Instant.now(), Instant.now());
+
+        when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(cancelled);
+
+        assertThatThrownBy(() -> settlementService.settle(request, "BUYER", BUYER_2_ID))
+                .isInstanceOf(SettlementConflictException.class)
+                .hasMessageContaining("cancelled");
+
+        verify(settlementRepository, never()).save(any());
+    }
+
+    @Test
+    void settle_doesNotNotifyMatching_whenBuyerCannotAfford() {
+        SettlementRequest request = new SettlementRequest();
+        request.setTradeId(TRADE_101_ID);
+
+        when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(trade);
+        when(settlementRepository.findByTradeId(TRADE_101_ID)).thenReturn(Optional.empty());
+        when(hashGenerator.generate(any(), any(), any(), any(), any(), any(), any())).thenReturn("hash");
+        when(settlementRepository.save(any(Settlement.class))).thenAnswer(inv -> inv.getArgument(0));
+        doThrow(new com.ecogrid.settlement.exception.InsufficientBalanceException(new BigDecimal("1.00"), new BigDecimal("30.00")))
+                .when(walletService).transferForTrade(any(), any(), any(), any(), any());
+
+        assertThatThrownBy(() -> settlementService.settle(request, "BUYER", BUYER_2_ID))
+                .isInstanceOf(com.ecogrid.settlement.exception.InsufficientBalanceException.class);
+
+        verify(matchingServiceClient, never()).markTradeSettled(any());
+    }
+
+    @Test
+    void findById_isForbidden_forNonParty() {
+        Settlement settlement = new Settlement();
+        settlement.setSettlementId(SETTLEMENT_55_ID);
+        settlement.setTradeId(TRADE_101_ID);
+        when(settlementRepository.findById(SETTLEMENT_55_ID)).thenReturn(Optional.of(settlement));
+        when(matchingServiceClient.getTrade(TRADE_101_ID)).thenReturn(trade);
+
+        assertThatThrownBy(() -> settlementService.findById(SETTLEMENT_55_ID, "BUYER", BUYER_999_ID))
+                .isInstanceOf(ForbiddenException.class);
     }
 }

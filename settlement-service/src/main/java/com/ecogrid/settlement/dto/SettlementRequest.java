@@ -12,7 +12,7 @@ public class SettlementRequest {
     @NotNull(message = "tradeId is required")
     private UUID tradeId;
 
-    @NotNull(message = "transferAmount is required")
+    /** Optional. If sent, it must equal the server-calculated amount due. */
     @DecimalMin(value = "0.01", message = "transferAmount must be greater than zero")
     private BigDecimal transferAmount;
 
