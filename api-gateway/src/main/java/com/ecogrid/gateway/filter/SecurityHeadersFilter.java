@@ -22,6 +22,7 @@ public class SecurityHeadersFilter implements GlobalFilter, Ordered {
         setIfMissing(headers, "X-Content-Type-Options", "nosniff");
         setIfMissing(headers, "X-Frame-Options", "DENY");
         setIfMissing(headers, "Referrer-Policy", "strict-origin-when-cross-origin");
+        setIfMissing(headers, "Permissions-Policy", "geolocation=(), microphone=(), camera=()");
         if (exchange.getRequest().getURI().getPath().startsWith("/api/")) {
             setIfMissing(headers, HttpHeaders.CACHE_CONTROL, "no-store");
         }

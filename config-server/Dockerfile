@@ -14,7 +14,7 @@ COPY settlement-service/pom.xml settlement-service/pom.xml
 COPY coverage-report/pom.xml coverage-report/pom.xml
 RUN mvn -q -N install
 COPY config-server/src config-server/src
-RUN mvn -q -pl config-server -am clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -q -N install && mvn -q -pl config-server -am clean package -DskipTests
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
