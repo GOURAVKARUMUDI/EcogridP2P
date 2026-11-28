@@ -162,8 +162,8 @@ jobs:
           path: ecogrid-frontend/playwright-report/
           if-no-files-found: ignore
 
-  infrastructure:
-    name: Infrastructure (Docker Compose & Terraform Validation)
+  docker-validation:
+    name: Docker (Compose Configuration Validation)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -173,16 +173,7 @@ jobs:
           CONFIG_SERVER_PASSWORD: ci_only_config_password
           JWT_SECRET: ci-only-ephemeral-jwt-secret-key-at-least-32-bytes-long-001
           INTERNAL_SERVICE_TOKEN: ci-only-ephemeral-internal-token-001
-          CORS_ALLOWED_ORIGINS: https://ecogrid.example.com
+          CORS_ALLOWED_ORIGINS: http://localhost:8088
         run: |
           docker compose -f docker-compose.yml config --quiet
           docker compose -f compose.prod.yaml config --quiet
-      - uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "1.9.8"
-      - name: Terraform format check, init, and validate (GCP active infrastructure)
-        working-directory: infrastructure/terraform
-        run: |
-          terraform fmt -check -recursive
-          terraform init -backend=false
-          terraform validate

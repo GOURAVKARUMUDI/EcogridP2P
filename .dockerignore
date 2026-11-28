@@ -9,9 +9,5 @@ ecogrid-frontend/dist
 ecogrid-frontend/playwright-report
 ecogrid-frontend/test-results
 docs
-infrastructure/terraform/.terraform
-infrastructure/terraform/*.tfstate
-infrastructure/terraform/*.tfstate.*
-infrastructure/terraform/*.tfvars
 *.log
 .DS_Store
