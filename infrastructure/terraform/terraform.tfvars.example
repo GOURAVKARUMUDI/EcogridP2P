@@ -1,11 +1,8 @@
-project_name       = "ecogrid-p2p"
-environment        = "prod"
-aws_region         = "ap-south-1"
-instance_type      = "t4g.large"
-ebs_volume_size_gb = 30
-enable_eip         = true
-# Leave empty to enforce keyless AWS SSM Session Manager access:
-allowed_ssh_cidr   = ""
-ssh_key_name       = ""
-git_repo_url       = "https://github.com/GOURAVKARUMUDI/EcogridP2P.git"
-git_branch         = "phase3_master_implementation"
+project_id        = "replace-with-your-gcp-project-id"
+project_name      = "ecogrid-p2p"
+region            = "asia-south1"
+zone              = "asia-south1-a"
+machine_type      = "e2-standard-2"
+boot_disk_size_gb = 35
+git_repo_url      = "https://github.com/GOURAVKARUMUDI/EcogridP2P.git"
+git_branch        = "phase3_master_implementation"

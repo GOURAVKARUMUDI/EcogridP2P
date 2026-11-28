@@ -1,50 +1,42 @@
-# EcoGrid P2P — AWS Terraform Infrastructure
+# EcoGrid P2P — Google Cloud Platform (GCP) Terraform Infrastructure
 
-This directory provisions a cost-conscious, security-hardened single-host AWS deployment for the complete EcoGrid P2P microservices stack (`compose.prod.yaml`).
+Provisions a single-host Compute Engine deployment for all 10 EcoGrid containers (`compose.prod.yaml`) within Google Cloud Free Trial credits (\$300 USD / 90 days) with zero personal spend.
 
 ## Provisioned Resources
+- **APIs (`apis.tf`):** `compute.googleapis.com`, `iap.googleapis.com`
+- **Network (`network.tf`):** Custom VPC (`ecogrid-p2p-vpc`), subnet (`10.10.0.0/24`, `asia-south1`), regional static IPv4 (`ecogrid-p2p-ip`)
+- **Firewall (`firewall.tf`):** Public ingress ONLY on TCP `80` and `443`; SSH `22` restricted to Google IAP (`35.235.240.0/20`). PostgreSQL (`5432`), Eureka (`8761`), Config Server (`8888`), and microservice ports (`8080-8084`) are never exposed externally.
+- **Compute (`compute.tf`):** `e2-standard-2` (2 vCPU, 8 GiB RAM, AMD64, Ubuntu 24.04 LTS, Shielded VM, 35 GB `pd-balanced` persistent disk) with Docker CE + Compose v2 + Certbot startup bootstrap.
 
-| File | Resources |
-| --- | --- |
-| `network.tf` | Dedicated VPC (`10.0.0.0/16`), public subnet (`10.0.1.0/24`), Internet Gateway, route table |
-| `security.tf` | Least-privilege Security Group: public ingress ONLY on TCP `80` (HTTP) and `443` (HTTPS); optional restricted SSH `22`; PostgreSQL (`5432`), Eureka (`8761`), Config Server (`8888`), and microservice ports (`8080-8084`) remain strictly internal |
-| `iam.tf` | EC2 IAM Role + `AmazonSSMManagedInstanceCore` + Instance Profile for keyless AWS Systems Manager Session Manager administration |
-| `compute.tf` | Amazon Linux 2023 EC2 instance (`t3.medium` default, IMDSv2 enforced, encrypted 30 GiB GP3 EBS volume), Docker + Compose v2 bootstrap (`user_data.sh.tpl`), optional Elastic IP |
-| `outputs.tf` | `vpc_id`, `security_group_id`, `instance_id`, `public_ip`, `application_http_url`, `ssm_connect_command` |
-
-## Estimated Monthly AWS Cost (`ap-south-1`, On-Demand, 24x7)
-
-Empirically measured container memory under workload is **~3.04 GiB** (+ ~0.65 GiB OS/Docker/SSM = ~3.69 GiB), making 4 GiB (`t3.medium`) unsafe for builds/spikes. **`t4g.large` (8 GiB ARM64 Graviton2)** is the recommended default:
+## Estimated Monthly GCP Cost (`asia-south1` Mumbai, On-Demand, 24x7)
+Empirically measured container memory under workload is **~3.04 GiB** (+ ~0.65 GiB OS/Docker = ~3.69 GiB), so `e2-standard-2` (8 GiB RAM) provides **~4.3 GiB (~54%) safety headroom**.
 
 | Resource | Specification | Estimated Monthly Cost (USD) |
-| --- | --- | --- |
-| EC2 Compute | `t4g.large` (2 vCPU, 8 GiB RAM, ARM64) — ~\$0.0668/hr × 730 hrs | ~\$48.76 |
-| EBS Storage | 30 GiB `gp3` encrypted (3000 IOPS baseline) | ~\$2.40 |
-| Public IPv4 / EIP | 1 attached IPv4 address (~\$0.005/hr × 730 hrs) | ~\$3.65 |
-| Data Transfer | ~10 GB outbound (first 100 GB/mo free tier where eligible) | \$0.00 – \$1.10 |
-| **Total Estimate** | **Continuous 24/7 operation (`t4g.large`)** | **~\$54.81 – \$55.91 / month** |
+| --- | --- | ---: |
+| Compute Engine | `e2-standard-2` (2 vCPU, 8 GiB RAM) in `asia-south1` (~$0.0778/hr × 730 hrs) | ~\$56.79 |
+| Persistent Disk | 35 GB `pd-balanced` (~$0.11/GB-month) | ~\$3.85 |
+| External IPv4 | 1 in-use static IPv4 (~$0.005/hr × 730 hrs) | ~\$3.65 |
+| Egress | ~10 GB outbound (covered by credits) | ~\$1.20 |
+| **Total Estimate** | **24/7 continuous (covered by \$300 GCP trial credits)** | **~\$65.49 / month** |
 
-> **Comparison:** `t3.large` (8 GiB x86_64) is ~\$66.79/month; `t4g.large` saves ~\$12/month while matching our verified ARM64 Docker images. Stopping the EC2 instance between review sessions reduces compute cost to \$0 (only ~\$6/month for EBS + EIP), or run `terraform destroy` after evaluation for \$0/month.
+> **Credit Preservation:** Stopping the VM between demo sessions reduces compute cost to \$0 (only ~\$7.50/month for disk + IP), and `terraform destroy` brings ongoing charges to \$0.00.
 
-## Usage
-
+## Commands
 ```bash
-cd infrastructure/terraform
+cd infrastructure/terraform/gcp
 cp terraform.tfvars.example terraform.tfvars
-# Edit terraform.tfvars (do NOT commit it)
+# Set project_id in terraform.tfvars (never commit terraform.tfvars or *.tfstate)
 
-terraform fmt -check
+terraform fmt -recursive
 terraform init
 terraform validate
 terraform plan -out=tfplan
-
-# Run ONLY after reviewing cost estimate and obtaining approval:
+# Review plan and obtain explicit approval before running:
 terraform apply tfplan
 ```
 
 ## Teardown
-
 ```bash
-cd infrastructure/terraform
+cd infrastructure/terraform/gcp
 terraform destroy
 ```

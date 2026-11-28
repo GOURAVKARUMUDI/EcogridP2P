@@ -1,7 +1,7 @@
 # EcoGrid P2P — Phase 3 Security Review
 
 **Review Date:** 2026-11-29  
-**Scope:** API Gateway, Prosumer/Telemetry/Matching/Settlement services, Smart Energy Optimizer, Docker & AWS Terraform infrastructure.
+**Scope:** API Gateway, Prosumer/Telemetry/Matching/Settlement services, Smart Energy Optimizer, Docker & Google Cloud Platform (GCP) Terraform infrastructure.
 
 ---
 
@@ -16,7 +16,7 @@
 | **HTTP Security Headers** | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store` on `/api/*`, plus `Permissions-Policy` (NEW) | `api-gateway/.../SecurityHeadersFilter.java`, `docker/nginx/prod.conf` | VERIFIED |
 | **RBAC & Ownership (Optimizer)** | `/api/matching/recommendations/*` enforces `AccessGuard.requireBuyerOwnerOrPlatformRole` — prevents IDOR/acting for another buyer | `matching-service/.../RecommendationController.java` | VERIFIED |
 | **Trading & Concurrency Integrity** | Multi-seller execution acquires `SELECT ... FOR UPDATE` locks in ascending UUID order (deadlock-free), revalidates prices/supply/expiry/budget, supports `Idempotency-Key` | `matching-service/.../EnergyRecommendationService.java` | VERIFIED |
-| **Network Isolation (Prod)** | `compose.prod.yaml` + AWS Security Group expose ONLY ports `80`/`443`; PostgreSQL (`5432`), Eureka (`8761`), Config Server (`8888`), and microservices stay on internal Docker bridge; EC2 enforces IMDSv2 & keyless AWS SSM | `compose.prod.yaml`, `infrastructure/terraform/security.tf`, `compute.tf` | VERIFIED |
+| **Network Isolation (Prod)** | `compose.prod.yaml` + GCP Cloud Firewall expose ONLY ports `80`/`443`; PostgreSQL (`5432`), Eureka (`8761`), Config Server (`8888`), and microservices stay on internal Docker bridge; GCE enforces Shielded VM, OS Login & keyless IAP SSH (`35.235.240.0/20`) | `compose.prod.yaml`, `infrastructure/terraform/firewall.tf`, `compute.tf` | VERIFIED |
 | **Secrets Hygiene** | `.env`, `*.tfvars`, `*.tfstate*` excluded in `.gitignore` and `.dockerignore`; `.env.example` & `terraform.tfvars.example` contain placeholders only | `.gitignore`, `.dockerignore`, `.env.example` | VERIFIED |
 
 ---

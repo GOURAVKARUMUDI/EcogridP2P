@@ -1,12 +1,5 @@
-provider "aws" {
-  region = var.aws_region
-
-  default_tags {
-    tags = {
-      Project     = var.project_name
-      Environment = var.environment
-      ManagedBy   = "Terraform"
-      Phase       = "Phase3"
-    }
-  }
+provider "google" {
+  project = var.project_id
+  region  = var.region
+  zone    = var.zone
 }

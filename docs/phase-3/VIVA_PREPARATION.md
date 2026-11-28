@@ -34,5 +34,5 @@ Concise, technically accurate answers referencing actual repository classes, fil
 
 ## 7. Docker, Terraform & CI/CD
 - **Production Docker (`compose.prod.yaml`):** Isolates Postgres, Config, Eureka, and all 4 microservices on `ecogrid-internal` with zero host ports; exposes only `nginx:1.27-alpine` on `80`/`443`.
-- **Terraform (`infrastructure/terraform/`):** Declarative AWS VPC, public subnet, IGW, least-privilege Security Group (`80`/`443` only), IAM Role + SSM Session Manager, encrypted GP3 EC2 host, and optional EIP. Validated with `terraform fmt -check`, `init`, and `validate`.
+- **Terraform (`infrastructure/terraform/`):** Declarative Google Cloud Platform VPC, subnet (`10.10.0.0/24`), least-privilege Cloud Firewall (`80`/`443` public + `22` IAP-only `35.235.240.0/20`), Compute Engine `e2-standard-2` VM (8 GiB RAM, Shielded VM, 35 GB `pd-balanced`), and static external IP. Validated with `terraform fmt -check`, `init`, and `validate`.
 - **CI/CD (`.github/workflows/ci.yml`):** 4 jobs (`backend`, `frontend`, `e2e`, `infrastructure`) running Maven + JaCoCo, ESLint + Vite + `npm audit`, live Playwright E2E, and Docker Compose + Terraform validation.

@@ -180,7 +180,7 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
-      - name: Terraform format check, init, and validate
+      - name: Terraform format check, init, and validate (GCP active infrastructure)
         working-directory: infrastructure/terraform
         run: |
           terraform fmt -check -recursive

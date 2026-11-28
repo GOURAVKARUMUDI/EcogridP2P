@@ -21,7 +21,7 @@
 | Database | PostgreSQL | `postgres:16-alpine` (Docker Compose & CI; note: historical prompt referenced 17, verified actual is 16) |
 | Migrations | Flyway | Enabled in `docker`/`cloud` profiles; `supabase/migrations` in local/CI shared DB |
 | Containers | Docker / Docker Compose | Docker `29.9.3` (Apple Silicon `arm64`) |
-| Cloud CLI | AWS CLI | `2.34.20` (`terraform` not locally installed; validated via Docker `hashicorp/terraform`) |
+| Cloud CLI | Google Cloud SDK (`gcloud`) | `594.0.1` (`terraform` validated via Docker `hashicorp/terraform:1.9.8`) |
 
 ---
 
@@ -61,7 +61,7 @@ All Phase 2 reported backend/frontend unit test and JaCoCo coverage baselines we
 | **1. Complete Implementation (10)** | All 7 backend services + React frontend + PostgreSQL + full trading/settlement workflow working. | Preserve 100% of existing functionality; verify end-to-end flows with new feature. |
 | **2. New Feature Innovation (10)** | `MatchingEngine` only supports single-listing price-time clearing. No optimization, multi-seller planning, or explainability. | Implement **EcoGrid Smart Energy Optimizer** (`LOWEST_COST`, `BEST_AVAILABILITY`, `BALANCED`), multi-seller allocation, explainability, atomic execution with stale-quote protection, and dedicated Buyer/Prosumer UI. |
 | **3. Code Quality & Testing (10)** | 265 backend + 17 frontend + 6 Playwright tests; 89.6% line / 80.3% branch coverage; no API rate limiting. | Add rate limiting at API Gateway, strengthen production secret validation, add comprehensive unit/controller/integration/frontend/E2E tests, push coverage toward 90%+ line / 85%+ branch. |
-| **4. Cloud Deployment & IaC (10)** | Local Docker Compose (`docker-compose.yml`) exists; no production compose with reverse proxy/TLS, no Terraform IaC, no cloud deployment yet. | Create `compose.prod.yaml` + Nginx reverse proxy config, complete AWS Terraform IaC (`infrastructure/terraform/`), validate with Terraform, estimate costs, request provisioning approval before any billable cloud resources. |
+| **4. Cloud Deployment & IaC (10)** | Local Docker Compose (`docker-compose.yml`) exists; no production compose with reverse proxy/TLS, no Terraform IaC, no cloud deployment yet. | Create `compose.prod.yaml` + Nginx reverse proxy config, complete Google Cloud Platform (GCP) Terraform IaC (`infrastructure/terraform/`), validate with Terraform, estimate costs within GCP trial credits, request provisioning approval. |
 | **5. Technical Demo, GitHub & Viva (10)** | Comprehensive Phase 2 docs exist. | Create complete `docs/phase-3/` suite (architecture diagrams, optimizer spec, security review, testing report, operations/deployment/demo guides, viva prep, rubric mapping, final verification report) and update root `README.md`. |
 
 ---
@@ -72,5 +72,5 @@ All Phase 2 reported backend/frontend unit test and JaCoCo coverage baselines we
 2. **Smart Energy Optimizer Frontend (`ecogrid-frontend`)**: Service integration, dedicated `/buyer/optimizer` page + navigation link + Marketplace entry point, responsive layout, validation, explanations, warnings, one-click trade execution.
 3. **Security Hardening & Observability (`api-gateway`)**: Per-IP token-bucket rate limiting (`RateLimitingFilter`) on auth and recommendation endpoints with standard `X-RateLimit-*` / `Retry-After` headers; startup secret guard for production profile; observability enhancements.
 4. **Comprehensive Testing**: Unit, controller, integration, and concurrency tests for optimizer & rate limiter; expanded frontend unit tests; extended Playwright E2E journey; full regression run.
-5. **Production Docker & Terraform IaC**: `compose.prod.yaml`, reverse proxy config, `.dockerignore`, complete AWS Terraform modules (`infrastructure/terraform/`), validation via Terraform CLI/container, cost breakdown.
+5. **Production Docker & GCP Terraform IaC**: `compose.prod.yaml`, reverse proxy config, `.dockerignore`, complete Google Cloud Terraform modules (`infrastructure/terraform/`), validation via Terraform CLI/container, cost breakdown.
 6. **CI/CD & Documentation**: Extend `.github/workflows/ci.yml` with Terraform validation & Phase 3 branch triggers; produce full `docs/phase-3/` documentation set and update `README.md`.

@@ -204,30 +204,27 @@ erDiagram
 
 ---
 
-## 6. Cloud Deployment Diagram (AWS Terraform + Production Docker Compose)
+## 6. Cloud Deployment Diagram (Google Cloud Terraform + Production Docker Compose)
 
 ```mermaid
 flowchart TB
     Internet["Public Internet"]
-    subgraph AWS["AWS VPC (10.0.0.0/16) — Terraform Managed"]
-        IGW["Internet Gateway"]
-        subgraph PublicSubnet["Public Subnet (10.0.1.0/24)"]
-            SG["Security Group<br/>Inbound: 80, 443 ONLY<br/>Admin: AWS SSM Session Manager"]
-            subgraph EC2["EC2 Host (t3.medium, Amazon Linux 2023, 30GB GP3 Encrypted)"]
-                RP["Nginx Reverse Proxy (:80/:443)"]
-                subgraph DockerNet["Internal Docker Bridge (ecogrid-internal — No Public Ports)"]
-                    FE2["ecogrid-frontend"]
-                    GW2["api-gateway (:8080)"]
-                    CS2["config-server (:8888)"]
-                    EU2["eureka-server (:8761)"]
-                    SVCS["prosumer / telemetry / matching / settlement"]
-                    PG2[("postgres:16-alpine<br/>Persistent EBS Volume (pgdata)")]
-                end
+    subgraph GCP["Google Cloud Platform — Custom VPC (10.10.0.0/24, asia-south1) — Terraform Managed"]
+        FW["Cloud Firewall<br/>Inbound: 80, 443 ONLY<br/>SSH 22: Google Cloud IAP (35.235.240.0/20) Only"]
+        subgraph GCE["Compute Engine VM (e2-standard-2: 2 vCPU, 8 GiB RAM, Ubuntu 24.04 LTS, 35 GB pd-balanced)"]
+            RP["Nginx Reverse Proxy (:80/:443 + Let's Encrypt TLS)"]
+            subgraph DockerNet["Internal Docker Bridge (ecogrid-internal — No Public Ports)"]
+                FE2["ecogrid-frontend"]
+                GW2["api-gateway (:8080)"]
+                CS2["config-server (:8888)"]
+                EU2["eureka-server (:8761)"]
+                SVCS["prosumer / telemetry / matching / settlement"]
+                PG2[("postgres:16-alpine<br/>Persistent Disk Volume (pgdata)")]
             end
         end
     end
 
-    Internet --> IGW --> SG --> RP
+    Internet --> FW --> RP
     RP --> FE2
     RP --> GW2
     GW2 --> SVCS

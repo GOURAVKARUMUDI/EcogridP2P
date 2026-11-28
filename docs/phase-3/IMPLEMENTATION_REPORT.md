@@ -14,8 +14,8 @@
    - `ProductionSecretGuard`: fail-fast startup validation in `prod`/`cloud` profiles rejecting missing or placeholder `JWT_SECRET` values.
    - `Permissions-Policy` added to `SecurityHeadersFilter`.
 4. **Testing & Coverage:** Added 22 backend tests + 5 frontend unit tests + 1 Playwright E2E spec (`optimizer.spec.ts`). Total verified automated tests: **309 PASS** (287 backend + 22 frontend), **90.2% LINE** JaCoCo aggregate coverage.
-5. **Production Docker, AWS Terraform IaC & CI/CD:**
+5. **Production Docker, Google Cloud Terraform IaC & CI/CD:**
    - `compose.prod.yaml`, `docker/nginx/prod.conf`, `.dockerignore`, updated `.env.example`.
-   - Complete AWS Terraform IaC (`infrastructure/terraform/`): VPC, subnet, IGW, least-privilege Security Group (`80`/`443` only), IAM + SSM Session Manager, encrypted GP3 EC2 host, EIP, cost breakdown. Validated with `terraform fmt -check`, `init -backend=false`, and `validate`.
-   - Extended `.github/workflows/ci.yml` with `infrastructure` validation job.
+   - Complete Google Cloud Platform (GCP) Terraform IaC (`infrastructure/terraform/`): `apis.tf`, custom VPC & subnet, static IP, least-privilege Cloud Firewall (`80`/`443` public, `22` IAP-only), `e2-standard-2` Shielded VM (8 GiB RAM, 35 GB `pd-balanced`), `nip.io` + Let's Encrypt HTTPS plan, cost breakdown. Validated with `terraform fmt -check`, `init -backend=false`, and `validate`.
+   - Extended `.github/workflows/ci.yml` with `infrastructure` validation job targeting GCP Terraform.
 6. **Documentation & Viva Readiness:** Created complete `docs/phase-3/` suite with 7 accurate Mermaid diagrams, demonstration script, viva Q&A, rubric mapping, and honest final verification report.
