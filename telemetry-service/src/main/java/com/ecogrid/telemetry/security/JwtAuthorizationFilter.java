@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -99,8 +100,19 @@ public class JwtAuthorizationFilter extends OncePerRequestFilter {
 
         Claims claims;
         try {
-            claims = Jwts.parser().verifyWith(signingKey).build()
-                    .parseSignedClaims(authHeader.substring(7).trim()).getPayload();
+            Jws<Claims> jws = Jwts.parser().verifyWith(signingKey).build()
+                    .parseSignedClaims(authHeader.substring(7).trim());
+            String alg = jws.getHeader().getAlgorithm();
+            if (alg == null || !Set.of("HS256", "HS384", "HS512").contains(alg.toUpperCase(Locale.ROOT))) {
+                writeUnauthorized(request, response, "TOKEN_INVALID", "Unsupported JWT signing algorithm.");
+                return;
+            }
+            claims = jws.getPayload();
+            String issuer = claims.getIssuer();
+            if (StringUtils.hasText(issuer) && !"ecogrid-prosumer-service".equals(issuer)) {
+                writeUnauthorized(request, response, "TOKEN_INVALID", "Untrusted JWT issuer.");
+                return;
+            }
         } catch (ExpiredJwtException e) {
             writeUnauthorized(request, response, "TOKEN_EXPIRED", "JWT has expired. Please log in again.");
             return;
@@ -113,6 +125,12 @@ public class JwtAuthorizationFilter extends OncePerRequestFilter {
         Object prosumerId = claims.get("prosumerId");
         if (!StringUtils.hasText(role) || prosumerId == null) {
             writeUnauthorized(request, response, "TOKEN_INVALID", "JWT is missing required role/prosumerId claims.");
+            return;
+        }
+        try {
+            UUID.fromString(prosumerId.toString());
+        } catch (IllegalArgumentException ex) {
+            writeUnauthorized(request, response, "TOKEN_INVALID", "JWT contains malformed prosumerId claim.");
             return;
         }
         trusted.put(ROLE, role);

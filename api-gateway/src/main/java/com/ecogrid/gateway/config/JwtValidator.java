@@ -2,6 +2,7 @@ package com.ecogrid.gateway.config;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -14,12 +15,13 @@ import java.nio.charset.StandardCharsets;
  * Stateless JWT verification used by the Gateway's authentication filter.
  *
  * The Gateway does NOT issue tokens (that is prosumer-service's job) — it only
- * verifies signature integrity and expiry using the shared {@code JWT_SECRET}.
- * This keeps every request's auth check local to the Gateway (no network call
- * back to prosumer-service per request), which is a deliberate availability
- * and latency trade-off documented in docs/security.md.
+ * verifies signature integrity, signing algorithm (HS256), issuer (when present),
+ * and expiry using the shared {@code JWT_SECRET}.
  */
 public class JwtValidator {
+
+    public static final java.util.Set<String> ALLOWED_ALGORITHMS = java.util.Set.of("HS256", "HS384", "HS512");
+    public static final String EXPECTED_ISSUER = "ecogrid-prosumer-service";
 
     private final SecretKey signingKey;
 
@@ -84,11 +86,21 @@ public class JwtValidator {
             return ValidationResult.fail("TOKEN_INVALID");
         }
         try {
-            Claims claims = Jwts.parser()
+            Jws<Claims> jws = Jwts.parser()
                     .verifyWith(signingKey)
                     .build()
-                    .parseSignedClaims(token)
-                    .getPayload();
+                    .parseSignedClaims(token);
+
+            String alg = jws.getHeader().getAlgorithm();
+            if (alg == null || !ALLOWED_ALGORITHMS.contains(alg.toUpperCase(java.util.Locale.ROOT))) {
+                return ValidationResult.fail("TOKEN_INVALID");
+            }
+
+            Claims claims = jws.getPayload();
+            String issuer = claims.getIssuer();
+            if (StringUtils.hasText(issuer) && !EXPECTED_ISSUER.equals(issuer)) {
+                return ValidationResult.fail("TOKEN_INVALID");
+            }
 
             String subject = claims.getSubject();
             if (!StringUtils.hasText(subject)) {

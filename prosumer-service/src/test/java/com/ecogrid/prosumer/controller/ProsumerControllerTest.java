@@ -10,6 +10,7 @@ import com.ecogrid.prosumer.service.AuditLogService;
 import com.ecogrid.prosumer.service.ProsumerService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -42,7 +43,7 @@ import java.util.UUID;
  * and ADMIN-only surfaces (user directory, account status, audit log) 401 the
  * unauthenticated, 403 the wrong role, and 200 for ADMIN.
  */
-@WebMvcTest(controllers = ProsumerController.class)
+@WebMvcTest(controllers = ProsumerController.class, excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class)
 @AutoConfigureMockMvc
 class ProsumerControllerTest {
 

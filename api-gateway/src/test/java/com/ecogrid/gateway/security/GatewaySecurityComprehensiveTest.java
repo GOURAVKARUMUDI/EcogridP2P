@@ -212,5 +212,81 @@ class GatewaySecurityComprehensiveTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("at least 256 bits");
     }
+
+    @Test
+    @DisplayName("Security boundary: Path containing /v3/api-docs under /api/ is NOT treated as public")
+    void testApiPathContainingApiDocs_requiresAuth() {
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/prosumers/foo/v3/api-docs").build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        filter.filter(exchange, ex -> Mono.empty()).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        String body = exchange.getResponse().getBodyAsString().block();
+        assertThat(body).contains("AUTH_HEADER_MISSING").contains("\"status\":401").contains("\"timestamp\"");
+    }
+
+    @Test
+    @DisplayName("Security boundary: Reject unsigned alg=none JWT token with 401")
+    void testUnsupportedAlgorithmNone_returns401() {
+        String unsignedToken = Jwts.builder()
+                .subject("test@ecogrid.dev")
+                .claim("role", "ADMIN")
+                .claim("prosumerId", UUID.randomUUID().toString())
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .compact();
+
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/prosumers")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + unsignedToken)
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        filter.filter(exchange, ex -> Mono.empty()).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains("TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("Security boundary: Reject JWT with untrusted issuer claim")
+    void testUntrustedIssuer_returns401() {
+        SecretKey key = Keys.hmacShaKeyFor(VALID_SECRET.getBytes(StandardCharsets.UTF_8));
+        String wrongIssuerToken = Jwts.builder()
+                .issuer("spoofed-issuer")
+                .subject("test@ecogrid.dev")
+                .claim("role", "ADMIN")
+                .claim("prosumerId", UUID.randomUUID().toString())
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/prosumers")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wrongIssuerToken)
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        filter.filter(exchange, ex -> Mono.empty()).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(exchange.getResponse().getBodyAsString().block()).contains("TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("SecurityHeadersFilter attaches nosniff, DENY, Referrer-Policy and no-store on /api/")
+    void testSecurityHeadersFilter_addsDefensiveHeaders() {
+        var headersFilter = new com.ecogrid.gateway.filter.SecurityHeadersFilter();
+        MockServerHttpRequest request = MockServerHttpRequest.get("/api/matching/listings").build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        headersFilter.filter(exchange, ex -> Mono.empty()).block();
+
+        HttpHeaders respHeaders = exchange.getResponse().getHeaders();
+        assertThat(respHeaders.getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(respHeaders.getFirst("X-Frame-Options")).isEqualTo("DENY");
+        assertThat(respHeaders.getFirst("Referrer-Policy")).isEqualTo("strict-origin-when-cross-origin");
+        assertThat(respHeaders.getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
+    }
 }
 

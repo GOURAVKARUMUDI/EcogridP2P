@@ -2,6 +2,8 @@ package com.ecogrid.prosumer.security;
 
 import com.ecogrid.prosumer.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -19,19 +21,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Defense-in-depth JWT filter. The API Gateway already validates JWTs before
  * forwarding a request, but this service validates independently so it is
- * still secure if it were ever called directly (bypassing the Gateway) —
- * a requirement called out explicitly in docs/security.md.
+ * still secure if it were ever called directly (bypassing the Gateway).
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     public JwtAuthenticationFilter(JwtService jwtService) {
         this.jwtService = jwtService;
@@ -47,19 +49,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        String token = authHeader.substring(7);
-        Optional<Claims> claimsOpt = jwtService.parseClaims(token);
+        String token = authHeader.substring(7).trim();
+        JwtService.ParseResult parseResult = jwtService.parseAndValidate(token);
 
-        if (claimsOpt.isEmpty()) {
-            writeUnauthorized(response, request.getRequestURI());
+        if (!parseResult.valid()) {
+            String message = "TOKEN_EXPIRED".equals(parseResult.errorCode())
+                    ? "JWT has expired. Please log in again."
+                    : "JWT is invalid, expired, or has been tampered with.";
+            writeUnauthorized(response, request.getRequestURI(), parseResult.errorCode(), message);
             return;
         }
 
-        Claims claims = claimsOpt.get();
+        Claims claims = parseResult.claims();
         String email = claims.getSubject();
         String role = claims.get("role", String.class);
         Object rawId = claims.get("prosumerId");
-        UUID prosumerId = rawId != null ? UUID.fromString(rawId.toString()) : null;
+        UUID prosumerId;
+        try {
+            prosumerId = rawId != null ? UUID.fromString(rawId.toString()) : null;
+        } catch (IllegalArgumentException ex) {
+            writeUnauthorized(response, request.getRequestURI(), "TOKEN_INVALID", "JWT contains malformed prosumerId claim.");
+            return;
+        }
+        if (!StringUtils.hasText(role) || prosumerId == null) {
+            writeUnauthorized(response, request.getRequestURI(), "TOKEN_INVALID", "JWT is missing required role/prosumerId claims.");
+            return;
+        }
 
         List<GrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
         var authToken = new AuthenticatedPrincipal(email, prosumerId, role, authorities);
@@ -70,11 +85,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private void writeUnauthorized(HttpServletResponse response, String path) throws IOException {
+    private void writeUnauthorized(HttpServletResponse response, String path, String errorCode, String message) throws IOException {
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        ErrorResponse body = ErrorResponse.of(HttpStatus.UNAUTHORIZED.value(), "TOKEN_INVALID",
-                "JWT is invalid, expired, or has been tampered with.", path);
+        ErrorResponse body = ErrorResponse.of(HttpStatus.UNAUTHORIZED.value(), errorCode, message, path);
         response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 }

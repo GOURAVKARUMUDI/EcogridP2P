@@ -10,6 +10,7 @@ import com.ecogrid.prosumer.exception.InvalidSelfRegistrationRoleException;
 import com.ecogrid.prosumer.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -32,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * behaviour: FR-01 registration, FR-02 login/JWT issuance, and their
  * failure paths (duplicate email, invalid password).
  */
-@WebMvcTest(controllers = AuthController.class)
+@WebMvcTest(controllers = AuthController.class, excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class)
 @AutoConfigureMockMvc(addFilters = false)
 class AuthControllerTest {
 

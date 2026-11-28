@@ -3,6 +3,8 @@ package com.ecogrid.gateway.filter;
 import com.ecogrid.gateway.config.JwtValidator;
 import com.ecogrid.gateway.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -44,7 +46,9 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     );
 
     private final JwtValidator jwtValidator;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     public JwtAuthenticationFilter(JwtValidator jwtValidator) {
         this.jwtValidator = jwtValidator;
@@ -105,7 +109,7 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return true;
         }
         return path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || path.equals("/swagger-ui.html")
-                || path.startsWith("/webjars") || path.contains("/v3/api-docs");
+                || path.startsWith("/webjars");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String errorCode, String message) {
