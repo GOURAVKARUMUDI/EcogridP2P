@@ -3,7 +3,7 @@
 **Branch:** `phase-2`  
 **Verification Date:** 2026-11-28
 
-> **Important Distinction:** Statuses strictly follow `VERIFIED`, `PARTIAL`, `UNVERIFIED`, or `BLOCKED`. Criterion 5 remains `BLOCKED` until the official faculty Review 1 task sheet is supplied, so this matrix does **NOT** claim 50/50 completion.
+> **Important Distinction:** Criterion 5 is **NOT APPLICABLE — No additional tasks were assigned during Review 1.** Technical readiness is assessed strictly across the **four applicable technical criteria (out of 40)**. Readiness figures below are **evidence-based engineering self-assessments**, NOT official marks awarded by university faculty.
 
 ---
 
@@ -27,4 +27,19 @@
 | **4. Testing, Validation & Demonstration** | Consumer-provider contract testing | `matching-service/src/test/resources/contracts/settlement/*.groovy`, `MatchingContractBase.java`, `MatchingServiceContractConsumerTest.java` | Spring Cloud Contract Verifier + Stub Runner in Maven & CI | **14/14** contract tests PASS (7 provider + 7 consumer) | **VERIFIED** | None |
 | **4. Testing, Validation & Demonstration** | JaCoCo code coverage reporting | `pom.xml`, `coverage-report/pom.xml` | `mvn -B clean verify` | Aggregate **89.6% line** (`2113/2358`), **80.3% branch** (`504/628`), `settlement-service` **89.7% line** | **VERIFIED** | None |
 | **4. Testing, Validation & Demonstration** | Live E2E, Playwright, Postman, CI workflow & 10-minute demo package | `scripts/e2e_trading_flow.py`, `ecogrid-frontend/e2e/`, `docs/phase-2/postman/`, `.github/workflows/ci.yml`, `TEN_MINUTE_DEMO_SCRIPT.md` | Live execution against running 7-service stack + React | `e2e-trading-flow.txt` (45/45), `playwright-e2e.txt` (6/6) | **PARTIAL** | GitHub Actions remote workflow execution (`backend`, `frontend`, `e2e`) awaits authorized push |
-| **5. Review 1 Assigned Tasks** | Official Review 1 task-to-implementation traceability | `docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md` | Full repository & Git history audit | Provisional Phase 1 baseline matrix added; official faculty task sheet not present | **BLOCKED** | Official faculty Review 1 task sheet must be supplied to map Criterion 5 |
+| **5. Review 1 Assigned Tasks** | Additional faculty-assigned tasks from Review 1 | `docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md` | Confirmed with team; all Phase 1 baseline functionality verified regression-free | All 190 original baseline tests intact and passing inside 288-test suite | **NOT APPLICABLE — No additional tasks were assigned during Review 1.** | None |
+
+---
+
+## 2. Technical Readiness Self-Assessment (Four Applicable Criteria Out of 40)
+
+> **Disclaimer:** These figures are internal engineering readiness estimates grounded in verified evidence, **not** official faculty marks.
+
+| Applicable Technical Criterion | Engineering Readiness Estimate | Basis |
+| --- | ---: | --- |
+| 1. Microservices, Discovery and Configuration | **9.5 / 10** | Full 7-service stack, Config Server, Eureka, sanitized diagnostics, and PostgreSQL persistence live-verified; Docker Compose updated and statically audited (container runtime execution requires a Docker-enabled host). |
+| 2. JWT Authentication and Security | **9.5 / 10** | Exact `HS256` + `iss`/`aud` enforcement across Gateway and all 4 services, header-spoofing & bypass defense, `0` Maven runtime CVEs (OSV.dev), `0` high/critical npm vulns, and documented SPA `localStorage` trade-off. |
+| 3. API Gateway and Integration | **10 / 10** | Live 2-instance round-robin LB (`8/16 + 8/16`), live `503 -> 200` failover/recovery, multi-threaded PG wallet & settlement concurrency/rollback/outbox verification, and full 4-role responsive SPA integration. |
+| 4. Testing, Validation and Demonstration | **10 / 10** | **288/288** passing automated tests (265 backend incl. 14 contract tests, 17 frontend unit, 6 live Playwright), **45/45** live API E2E checks, **89.6% line / 80.3% branch** JaCoCo coverage, Postman collection, and 10-minute demo runbook. |
+| 5. Review 1 Assigned Tasks | **NOT APPLICABLE** | No additional tasks were assigned during Review 1; all Phase 1 functionality verified regression-free. |
+| **Technical Readiness Total (Criteria 1–4)** | **39.0 / 40** | *Self-assessment only; excludes Docker runtime execution on this host and remote GitHub Actions trigger pending push.* |

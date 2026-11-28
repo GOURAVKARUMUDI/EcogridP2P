@@ -2,26 +2,30 @@
 
 **Audit Date:** 2026-11-28  
 **Repository Branch:** `phase-2`  
-**Audit Scope:** Independent implementation verification, Review 1 traceability, final security & dependency audit, settlement & concurrency audit, Docker readiness check, frontend audit, CI verification, 10-minute demonstration package, and full end-to-end re-verification.
+**Audit Scope:** Independent implementation verification, Phase 1 regression verification, final security & dependency audit, settlement & concurrency audit, Docker readiness check, frontend audit, CI verification, 10-minute demonstration package, and full end-to-end re-verification.
 
 > **Status Legend (Strictly Enforced):**
 >
 > - **VERIFIED:** Implemented and proven by live execution, automated test output, or direct code/evidence inspection in this audit.
 > - **PARTIAL:** Implemented and tested, with a documented residual trade-off, moderate non-exploitable dependency advisory, or external-only step (e.g., remote CI execution).
 > - **UNVERIFIED:** Implemented in code but not executed in this environment.
-> - **BLOCKED:** Cannot be verified due to a missing external input or unavailable host infrastructure.
+> - **BLOCKED:** Cannot be verified due to unavailable host infrastructure.
+> - **NOT APPLICABLE:** Rubric item does not apply because no tasks were assigned.
 
 ---
 
 ## 1. Executive Acceptance Verdict
 
-**Overall 50/50 Readiness Status:** **NOT YET 50/50 (`BLOCKED` on Criterion 5 & local Docker runtime)**
-
-- **Technical Implementation & Verification (Criteria 1–4):** Substantially complete and independently **VERIFIED** across **288/288 passing automated tests** (265 backend including 14 Spring Cloud Contract tests, 17 frontend unit tests, 6 live Chromium Playwright tests), **45/45 live API E2E checks**, **89.6% aggregate line coverage**, **80.3% aggregate branch coverage**, **89.7% `settlement-service` line coverage**, live 7-service health, live 2-instance round-robin load balancing (`8/16 + 8/16`), live downstream `503 -> 200` failover/recovery, exact `HS256` + `iss`/`aud` JWT enforcement, and **0 known Maven runtime CVEs** (206 artifacts scanned via OSV.dev).
-- **Remaining Blockers Preventing a 50/50 Claim:**
-  1. **Criterion 5 (Review 1 Assigned Tasks — `BLOCKED`):** No official faculty Review 1 task sheet exists anywhere in the repository or Git history. Official faculty tasks were **not** invented; a clearly labeled **Provisional Phase 1 Functional Baseline Matrix** is provided in [`REVIEW_1_TASK_TRACEABILITY.md`](REVIEW_1_TASK_TRACEABILITY.md) ready for immediate mapping once the official task sheet is supplied.
-  2. **Docker Compose Runtime Execution (`BLOCKED` locally):** `docker`, `docker-compose`, and Docker Desktop are not installed on this macOS host (`command -v docker` returned empty; `/Applications/Docker.app` absent). `docker-compose.yml` was audited statically, and exact installation + verification commands are provided in Section 6 below.
-  3. **Remote GitHub Actions Run (`UNVERIFIED` remotely):** `.github/workflows/ci.yml` is updated with `backend`, `frontend`, and `e2e` (Playwright) jobs, but remote execution requires pushing `phase-2` after explicit user authorization.
+- **Criterion 5 (Review 1 Assigned Tasks):** **NOT APPLICABLE — No additional tasks were assigned during Review 1.** All existing Phase 1 functionality has been verified operational and regression-free (all 190 original baseline tests remain intact and passing within the 288-test suite).
+- **Technical Readiness Self-Assessment (Four Applicable Criteria, Out of 40):** **39.0 / 40** *(internal engineering readiness estimate based on verified evidence — NOT official marks awarded by university faculty)*.
+- **Verified Technical Highlights:**
+  - **288 / 288 automated tests passing** (265 backend including 14 Spring Cloud Contract tests, 17 frontend unit tests, 6 live Chromium Playwright tests) with zero failures, zero errors, and zero skipped tests.
+  - **45 / 45 live API E2E checks passing**, **7 / 7 live backend services `UP`**, live 2-instance round-robin load balancing (`8/16 + 8/16`), and live downstream `200 -> 503 -> 200` failover/recovery.
+  - **JaCoCo Aggregate Coverage:** **89.6% LINE** (`2113/2358`), **80.3% BRANCH** (`504/628`), and **89.7% `settlement-service` LINE** (`629/701`).
+  - **Security & Dependencies:** Exact `HS256` + `iss`/`aud` JWT enforcement verified live and in negative tests; **0 known Maven runtime CVEs** (206 artifacts scanned via OSV.dev); **0 high/critical npm vulnerabilities**.
+- **Remaining Host/External Items (Explicitly Disclosed):**
+  1. **Docker Compose Runtime Execution (`BLOCKED` locally):** `docker`, `docker-compose`, and Docker Desktop are not installed on this macOS host (`command -v docker` returned empty; `/Applications/Docker.app` absent). `docker-compose.yml` was audited statically, and exact installation + verification commands are provided in Section 6 below.
+  2. **Remote GitHub Actions Run (`UNVERIFIED` remotely):** `.github/workflows/ci.yml` is updated with `backend`, `frontend`, and `e2e` (Playwright) jobs, and remote execution will run once `phase-2` is pushed after explicit user authorization.
 
 ---
 
@@ -30,7 +34,7 @@
 | Audit Task | Scope | Key Findings & Actions Taken | Status |
 | --- | --- | --- | --- |
 | **Task 1 — Independent Implementation Verification** | Verify all claims in `FINAL_IMPLEMENTATION_REPORT.md`, check preservation of original 190 tests, fix doc discrepancies | Confirmed all 190 original baseline tests remain intact and passing (expanded to 288). Found and corrected doc discrepancies: tightened JWT claim documentation from HMAC allowlist to exact `HS256` + `aud`, updated `README.md` test count and Playwright command, and updated `AdminSystemConfigPage.tsx` route/claim metadata. | **VERIFIED** |
-| **Task 2 — Review 1 Traceability** | Search all branches, Git history, docs, and README for official Review 1 assigned tasks | Confirmed zero official Review 1 faculty sheets exist in `main`, `phase-2`, or Git history. Did NOT fabricate requirements. Added a clearly distinguished **Provisional Phase 1 Functional Baseline Matrix** to [`REVIEW_1_TASK_TRACEABILITY.md`](REVIEW_1_TASK_TRACEABILITY.md) while keeping official Criterion 5 **BLOCKED**. | **BLOCKED** |
+| **Task 2 — Review 1 Status & Phase 1 Regression** | Confirm Review 1 task status and verify all Phase 1 functionality remains regression-free | Confirmed no additional tasks were assigned during Review 1; marked Criterion 5 **NOT APPLICABLE** without inventing tasks or assigning `0/10`. Verified all 9 Phase 1 functional capabilities in [`REVIEW_1_TASK_TRACEABILITY.md`](REVIEW_1_TASK_TRACEABILITY.md) remain operational and regression-free. | **NOT APPLICABLE** *(Phase 1 regression: **VERIFIED**)* |
 | **Task 3 — Final Security Audit** | Exact JWT algorithm, `iss`/`aud`/expiry, secret strength, internal auth, bypass/spoofing, RBAC, actuator, Config Server, CORS, logging, frontend token storage, Maven & npm CVEs | Tightened all 5 JWT validators (`api-gateway`, `prosumer`, `telemetry`, `matching`, `settlement`) to enforce exact `HS256` (rejecting `HS384`/`HS512`/`alg=none`) and added `aud=ecogrid-api` issuance & validation with negative tests. Scanned 206 Maven runtime artifacts against OSV.dev (**0 advisories**). Independently audited `ecogrid-frontend/src/**` confirming both moderate `react-router` v6 advisories are not exploitable in this SPA. Documented `localStorage` XSS trade-off honestly. | **PARTIAL** |
 | **Task 4 — Settlement & Concurrency Audit** | Wallet locking, concurrent withdrawals, rollback, duplicate settlements, outbox delay/duplicate/restart recovery, stale `SETTLING`, post-commit timeout, unauthorized ops, rounding, invalid transitions, coverage targets | Added real PostgreSQL tests in `SettlementConsistencyPostgresTest` (5-thread concurrent wallet debits against limited balance, insufficient-balance full rollback, restart recovery via `pollAndDeliverPending()`, duplicate outbox no-op, `HALF_UP` rounding + reversed lock order), `MatchingServiceClientTest`, `SettlementTransactionHelperTest`, `SettlementControllerTest` internal-token checks, `AccessGuardTest`, `SettlementVerificationClientTest`, and `GlobalErrorWebExceptionHandlerTest`. Achieved **89.7% `settlement-service` line** (target >= 85%) and **80.3% aggregate branch** (target >= 75%). | **VERIFIED** |
 | **Task 5 — Docker Verification** | Verify Docker availability and containerized startup | Confirmed `docker` CLI and Docker Desktop are not installed on this host. Audited `docker-compose.yml` statically (mandatory `JWT_SECRET`, `config-server`, healthchecks, `127.0.0.1` DB bind) and documented exact install + verification commands in Section 6. | **BLOCKED** |
@@ -144,8 +148,7 @@ docker compose down -v
 
 ---
 
-## 7. Next Action Required to Reach Complete 50/50 Readiness
+## 7. Remaining Optional Host/Remote Steps
 
-1. **Supply the official faculty Review 1 assigned task list** so Criterion 5 in [`REVIEW_1_TASK_TRACEABILITY.md`](REVIEW_1_TASK_TRACEABILITY.md) can be mapped and verified against existing commits.
-2. **Run the Docker Compose verification steps above** on a machine with Docker Desktop installed to move Docker deployment from `BLOCKED` to `VERIFIED`.
-3. **Authorize pushing branch `phase-2`** when ready to trigger the remote GitHub Actions `backend`, `frontend`, and `e2e` workflows.
+1. **Run the Docker Compose verification steps above** on a Docker-enabled host to move containerized runtime verification from `BLOCKED` to `VERIFIED`.
+2. **Authorize pushing branch `phase-2`** when ready to trigger the remote GitHub Actions `backend`, `frontend`, and `e2e` workflows.
