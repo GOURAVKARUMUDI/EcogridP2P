@@ -60,7 +60,7 @@ export default function OperatorOperationsPage() {
     const imbalance = generation - demand;
 
     const pendingFailedSettlements = settlementsPage.content.filter(
-      (s) => s.settlementStatus === "PENDING" || s.settlementStatus === "FAILED"
+      (s) => s.settlementStatus === "PENDING" || s.settlementStatus === "PROCESSING" || s.settlementStatus === "FAILED"
     ).length;
 
     const imbalanceAlert = demand > 0 && Math.abs(imbalance) > demand * 0.2;

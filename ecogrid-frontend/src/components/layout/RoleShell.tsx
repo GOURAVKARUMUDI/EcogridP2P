@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { Moon, Sun, LogOut, ChevronDown, User, Zap, ShieldCheck, Radar } from "lucide-react";
+import { Moon, Sun, LogOut, ChevronDown, User, Zap, ShieldCheck, Radar, Menu, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -82,6 +82,7 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
   const navItems = NAV_BY_ROLE[role];
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { theme: colorMode, toggleTheme } = useTheme();
 
   function handleLogout(e?: React.MouseEvent) {
@@ -97,6 +98,72 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
   return (
     <div className={cn("flex min-h-screen", theme.dark ? "bg-graphite-950" : "bg-graphite-50 dark:bg-graphite-950")}>
       {theme.gridBg && <div className="pointer-events-none fixed inset-0 bg-grid-pattern opacity-[0.06]" />}
+
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMobileNavOpen(false)} />
+          <aside
+            className={cn(
+              "relative z-10 flex w-64 max-w-[80vw] flex-col border-r shadow-xl",
+              theme.dark ? "border-graphite-800 bg-graphite-900" : "border-graphite-200 bg-white dark:border-graphite-800 dark:bg-graphite-900"
+            )}
+          >
+            <div className={cn("flex h-16 items-center justify-between border-b px-4", theme.dark ? "border-graphite-800" : "border-graphite-200 dark:border-graphite-800")}>
+              <div className="flex items-center gap-2 min-w-0">
+                <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg text-white", theme.brandBgClass)}>
+                  <theme.brandIcon className="h-4 w-4" />
+                </div>
+                <span className={cn("truncate text-sm font-bold", theme.dark ? "text-white" : "text-graphite-900 dark:text-white")}>
+                  EcoGrid
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close navigation menu"
+                className={cn(
+                  "flex h-8 w-8 items-center justify-center rounded-lg",
+                  theme.dark ? "text-graphite-400 hover:bg-graphite-800" : "text-graphite-500 hover:bg-graphite-100 dark:text-graphite-400 dark:hover:bg-graphite-800"
+                )}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+              {navItems.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={() => setMobileNavOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      isActive
+                        ? theme.activeClass
+                        : theme.dark
+                        ? "text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100"
+                        : "text-graphite-600 hover:bg-graphite-100 hover:text-graphite-900 dark:text-graphite-400 dark:hover:bg-graphite-800 dark:hover:text-graphite-100"
+                    )
+                  }
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+            </nav>
+            <div className={cn("border-t p-3", theme.dark ? "border-graphite-800" : "border-graphite-200 dark:border-graphite-800")}>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                <span>Log out</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
 
       <aside
         className={cn(
@@ -168,7 +235,21 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
             theme.dark ? "border-graphite-800 bg-graphite-900/80" : "border-graphite-200 bg-white/80 dark:border-graphite-800 dark:bg-graphite-900/80"
           )}
         >
-          <h1 className={cn("truncate text-base font-semibold sm:text-lg", theme.dark ? "text-white" : "text-graphite-900 dark:text-white")}>{title}</h1>
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-lg lg:hidden focus-visible:outline-none focus-visible:ring-2",
+                theme.ringClass,
+                theme.dark ? "text-graphite-300 hover:bg-graphite-800" : "text-graphite-600 hover:bg-graphite-100 dark:text-graphite-300 dark:hover:bg-graphite-800"
+              )}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <h1 className={cn("truncate text-base font-semibold sm:text-lg", theme.dark ? "text-white" : "text-graphite-900 dark:text-white")}>{title}</h1>
+          </div>
 
           <div className="flex items-center gap-2">
             <button

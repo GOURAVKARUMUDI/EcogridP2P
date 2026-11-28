@@ -86,13 +86,13 @@ export default function OperatorAlertsPage() {
           description: `Trade #${s.tradeId} settlement failed and needs a retry.`,
           timestamp: s.completedAt,
         });
-      } else if (s.settlementStatus === "PENDING") {
+      } else if (s.settlementStatus === "PENDING" || s.settlementStatus === "PROCESSING") {
         list.push({
           id: `settlement-pending-${s.settlementId}`,
           severity: "warning",
           icon: ShieldAlert,
-          title: `Settlement #${s.settlementId} pending`,
-          description: `Trade #${s.tradeId} settlement is still pending.`,
+          title: `Settlement #${s.settlementId} ${s.settlementStatus === "PROCESSING" ? "syncing" : "pending"}`,
+          description: `Trade #${s.tradeId} settlement is ${s.settlementStatus === "PROCESSING" ? "waiting for outbox delivery" : "still pending"}.`,
           timestamp: s.completedAt,
         });
       }

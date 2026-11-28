@@ -11,6 +11,8 @@ const GATEWAY_ROUTES: { path: string; target: string }[] = [
   { path: "/api/telemetry/**", target: "lb://telemetry-service" },
   { path: "/api/matching/**", target: "lb://matching-service" },
   { path: "/api/settlement/**", target: "lb://settlement-service" },
+  { path: "/api/wallet/**", target: "lb://settlement-service" },
+  { path: "/api/admin/**", target: "api-gateway (local)" },
 ];
 
 export default function AdminSystemConfigPage() {
@@ -92,7 +94,7 @@ export default function AdminSystemConfigPage() {
               </CardHeader>
               <CardContent className="space-y-1.5 text-sm text-graphite-600 dark:text-graphite-400">
                 <p>Algorithm: <span className="font-medium text-graphite-900 dark:text-graphite-100">HS256</span></p>
-                <p>Claims: <span className="font-mono text-xs">sub, prosumerId, role, iat, exp</span></p>
+                <p>Claims: <span className="font-mono text-xs">iss, aud, sub, prosumerId, role, iat, exp</span></p>
                 <p>The signing secret is read from server-side environment configuration and is never exposed to the client.</p>
               </CardContent>
             </Card>

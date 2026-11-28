@@ -119,7 +119,7 @@ function OverviewContent({ data }: { data: Awaited<ReturnType<typeof fetchOvervi
     .reduce((sum, t) => sum + t.energyAmount * t.clearingPrice, 0);
 
   const pendingFailedSettlements = settlementsPage.content.filter(
-    (s) => s.settlementStatus === "PENDING" || s.settlementStatus === "FAILED"
+    (s) => s.settlementStatus === "PENDING" || s.settlementStatus === "PROCESSING" || s.settlementStatus === "FAILED"
   ).length;
 
   const authActivityToday = auditPage.content.filter(

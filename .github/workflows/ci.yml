@@ -86,3 +86,78 @@ jobs:
       - run: npm run build
       - name: Security audit (fail on high/critical vulnerabilities)
         run: npm audit --audit-level=high
+
+  e2e:
+    name: End-to-End (Live Microservices + Playwright Browser Tests)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: ecogrid_p2p
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: ecogrid_p2p
+      DB_USERNAME: postgres
+      DB_PASSWORD: ci_only_password
+      PGPASSWORD: ci_only_password
+      JWT_SECRET: ci-only-ephemeral-jwt-secret-key-at-least-32-bytes-long-001
+      INTERNAL_SERVICE_TOKEN: ci-only-ephemeral-internal-token-001
+      CONFIG_SERVER_USERNAME: ecogrid-config
+      CONFIG_SERVER_PASSWORD: ci-only-ephemeral-config-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: ecogrid-frontend/package-lock.json
+      - name: Create schema and demo data
+        run: |
+          for f in $(ls supabase/migrations/*.sql | sort); do
+            psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+      - name: Package microservices
+        run: mvn -B -DskipTests package
+      - name: Install frontend dependencies and Playwright Chromium
+        working-directory: ecogrid-frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Start backend stack and frontend dev server
+        run: |
+          bash scripts/start_services.sh
+          nohup npm --prefix ecogrid-frontend run dev -- --host 127.0.0.1 --port 5173 > /tmp/vite-ci.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5173 >/dev/null; then break; fi
+            sleep 1
+          done
+      - name: Run live API E2E trading flow
+        run: python3 scripts/e2e_trading_flow.py
+      - name: Run Playwright browser E2E suite
+        working-directory: ecogrid-frontend
+        run: npx playwright test
+      - name: Stop backend services
+        if: always()
+        run: bash scripts/stop_services.sh
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-report
+          path: ecogrid-frontend/playwright-report/
+          if-no-files-found: ignore
