@@ -9,6 +9,7 @@
 ## 1. Executive Summary
 
 All feasible Phase 2 technical requirements (Stages 0–18) have been implemented, verified against real PostgreSQL and a live 7-service + React stack, and documented with reproducible evidence:
+
 - Added a secured **Spring Cloud Config Server (`config-server`, port `8888`)** with version-controlled native config repository, HTTP Basic Auth, deployment secret enforcement, and Config Client integration across the gateway and all 4 microservices.
 - Hardened **JWT security and Gateway boundaries** (HMAC algorithm allow-list rejecting `alg=none`, issuer validation, `JavaTimeModule` 401 JSON serialization fixes, `SecurityHeadersFilter`, `/actuator/gateway` lockdown, sanitized `/actuator/info` DB diagnostics, and Docker `JWT_SECRET` fixes).
 - Eliminated two subtle **settlement consistency race conditions**: concurrent `POST /api/settlement` lock-revert bug (verified via 4-thread PostgreSQL race test) and stale `SETTLING` lease split-brain bug (via `SettlementVerificationClient` calling `GET /api/settlement/internal/trade/{tradeId}/status`).
@@ -21,7 +22,7 @@ All feasible Phase 2 technical requirements (Stages 0–18) have been implemente
 ## 2. Final Verification Metrics
 
 | Verification Layer | Command | Result |
-|---|---|---|
+| --- | --- | --- |
 | Backend Maven Reactor (8 modules) | `mvn -B clean verify` | **235 / 235 PASSED** (0 failed, 0 errors, 0 skipped) |
 | Spring Cloud Contract (included above) | `mvn -B clean verify` | **14 / 14 PASSED** (7 provider + 7 consumer) |
 | JaCoCo Aggregate Coverage | `coverage-report/target/site/jacoco-aggregate/` | **82.6% LINE** (1933/2341), **61.8% BRANCH** (376/608) |

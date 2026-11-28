@@ -4,7 +4,7 @@
 **Completed:** 2026-11-28
 
 | Stage | Description | Status | Notes |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Stage 0 | Repository Audit & Baseline Preservation | **DONE** | Baseline verified (176 backend + 14 frontend = 190 tests). Recorded in `docs/phase-2/BASELINE_AUDIT.md` (`8108ccc`). |
 | Stage 1 | Spring Cloud Config Server (`config-server:8888`) | **DONE** | Native config repo, Basic Auth, deployment secret check, Config Client in gateway + 4 services, 11/11 tests (`082e022`). |
 | Stage 2 | Microservices Architecture Hardening | **DONE** | Sanitized `DatabaseIdentityInfoContributor` across 4 services, eliminated test password warnings (`a022a8a`). |

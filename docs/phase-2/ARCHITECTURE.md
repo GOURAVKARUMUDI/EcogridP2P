@@ -55,7 +55,7 @@ flowchart TB
 ## 3. Service Port & Ownership Matrix
 
 | Service / Module | Port | Responsibility | Owned Tables |
-|---|---:|---|---|
+| --- | ---: | --- | --- |
 | `config-server` | 8888 | Centralized non-sensitive configuration (`native` repo, HTTP Basic Auth) | None |
 | `eureka-server` | 8761 | Service registry and dynamic discovery | None |
 | `api-gateway` | 8080 | Edge routing (`lb://`), JWT validation, CORS, correlation ID, security headers, Swagger aggregation | None |

@@ -3,6 +3,7 @@
 ## 1. Defense-in-Depth Security Model
 
 EcoGrid enforces authentication and authorization at **two independent layers**:
+
 1. **API Gateway (`JwtAuthenticationFilter` + `JwtValidator`):** Validates every non-public request, strips all client-supplied `X-Auth-*` and `X-Internal-Token` headers (even on public routes), verifies JWT signature/expiry/algorithm/issuer, and forwards verified identity headers.
 2. **Every Business Microservice (`prosumer-service/JwtAuthenticationFilter` and `telemetry/matching/settlement` `JwtAuthorizationFilter`):** Independently validates `Authorization: Bearer <jwt>` and **completely ignores** client-supplied `X-Auth-*` headers via `TrustedHeadersRequest`. Direct calls bypassing the Gateway without a valid JWT or `X-Internal-Token` are rejected with HTTP `401`.
 
@@ -41,7 +42,7 @@ sequenceDiagram
 ## 3. Hardened Security Controls (Phase 2)
 
 | Control | Implementation | Verification |
-|---|---|---|
+| --- | --- | --- |
 | Password Hashing | `BCryptPasswordEncoder` in `prosumer-service` | `AuthServiceTest`, PostgreSQL persistence |
 | JWT Signing & Algorithm Guard | `JwtService` signs explicitly with `Jwts.SIG.HS256` and `iss=ecogrid-prosumer-service`; validators allow only HMAC family (`HS256`/`HS384`/`HS512`), rejecting `alg=none` and asymmetric confusion | `JwtServiceTest`, `JwtValidatorTest`, `ProsumerJwtAuthenticationFilterTest`, `GatewaySecurityComprehensiveTest` |
 | Minimum Secret Strength | Fails fast on startup if `JWT_SECRET` is blank or `< 32 bytes` (256 bits) | `JwtValidatorTest`, `GatewaySecurityComprehensiveTest` |

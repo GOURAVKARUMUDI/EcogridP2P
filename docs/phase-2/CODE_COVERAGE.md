@@ -3,6 +3,7 @@
 **Tool:** JaCoCo `0.8.12` (`jacoco-maven-plugin` configured in root `pom.xml` + `coverage-report/pom.xml`)  
 **Measurement Date:** 2026-11-28 (`mvn -B clean verify`)  
 **Report Locations:**
+
 - Aggregate HTML: `coverage-report/target/site/jacoco-aggregate/index.html`
 - Aggregate XML: `coverage-report/target/site/jacoco-aggregate/jacoco.xml`
 - Per-module HTML & XML: `<module>/target/site/jacoco/index.html` and `jacoco.xml`
@@ -12,7 +13,7 @@
 ## 1. Measured Coverage by Module
 
 | Module | Line Coverage | Lines (Covered / Total) | Branch Coverage | Branches (Covered / Total) |
-|---|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: |
 | `config-server` | **90.9%** | 30 / 33 | **70.0%** | 7 / 10 |
 | `prosumer-service` | **86.4%** | 458 / 530 | **71.6%** | 53 / 74 |
 | `api-gateway` | **86.1%** | 229 / 266 | **56.0%** | 47 / 84 |

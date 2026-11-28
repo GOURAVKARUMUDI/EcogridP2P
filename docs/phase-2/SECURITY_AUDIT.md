@@ -8,7 +8,7 @@
 ## 1. Application Security Remediation Summary
 
 | Finding | Severity | Remediation Applied | Verification |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `prosumer-service` & `api-gateway` auth filter `ObjectMapper` lacked `JavaTimeModule` (direct invalid JWT threw HTTP 500 on `Instant` serialization) | High | Registered `JavaTimeModule` + disabled `WRITE_DATES_AS_TIMESTAMPS`; added `TOKEN_EXPIRED` differentiation and safe UUID parsing | `ProsumerJwtAuthenticationFilterTest` (5 tests) |
 | `api-gateway` `isPublic()` used `path.contains("/v3/api-docs")` | High | Restricted strictly to prefix `path.startsWith("/v3/api-docs")` | `GatewaySecurityComprehensiveTest` |
 | Unauthenticated `/actuator/gateway` exposed on API Gateway | High | Restricted `management.endpoints.web.exposure.include=health,info` | Live HTTP `404` verified |
@@ -24,18 +24,21 @@
 ## 2. Frontend Dependency Audit (`npm audit`)
 
 ### Before Remediation (Baseline)
+
 - **12 vulnerabilities:** 3 High (`vite`, `follow-redirects`, `source-map-js`), 9 Moderate (`@typescript-eslint/*`, `minimatch`, `postcss-selector-parser`, `react-router`, `react-router-dom`).
 
 ### After Non-Breaking Remediation (`npm audit fix`)
+
 - **Resolved 10 of 12 vulnerabilities** — **0 Critical, 0 High**!
 - **Remaining 2 Moderate vulnerabilities** (both require semver-major `react-router-dom@7.18.7`):
 
 | Package | Advisory | Severity | Direct/Transitive | Prod/Dev | Exploitability in EcoGrid | Mitigation & Future Action |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | `react-router` / `react-router-dom` (`^6.28.1`) | `GHSA-337j-9hxr-rhxg`: Arbitrary Constructor Injection via `deserializeErrors()` in SSR Hydration | Moderate | Direct (`react-router-dom`) / Transitive (`react-router`) | Prod | **Not exploitable:** EcoGrid is a pure client-side Vite SPA with zero Server-Side Rendering (SSR) or hydration. | CI enforces `npm audit --audit-level=high`; schedule controlled v7 migration post-submission. |
 | `react-router` / `react-router-dom` (`^6.28.1`) | `GHSA-wrjc-x8rr-h8h6`: Open redirect via backslash in `<Link>` / `useNavigate` | Moderate | Direct / Transitive | Prod | **Not exploitable:** All `<Link>` and `navigate()` targets in EcoGrid are static internal routes (no user-supplied redirect URL parameters). | Maintain static-route-only navigation; upgrade to `react-router-dom` v7 in a dedicated major-version PR. |
 
 ### Deprecated Dependencies Evaluation
+
 - **ESLint 9.17.0 / `@typescript-eslint/*` 8.x:** Updated via `npm audit fix`; zero lint errors/warnings with flat config (`eslint.config.js`).
 - **Recharts 2.13.3:** Retained on 2.x to avoid breaking chart component APIs in React 18; zero high/critical CVEs reported by `npm audit`.
 

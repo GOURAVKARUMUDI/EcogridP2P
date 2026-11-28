@@ -5,6 +5,7 @@
 EcoGrid is structured as an 8-module Maven reactor (`config-server`, `eureka-server`, `api-gateway`, `prosumer-service`, `telemetry-service`, `matching-service`, `settlement-service`, and `coverage-report`).
 
 **Zero-Circular-Dependency Startup Order:**
+
 1. **PostgreSQL** (`5432`)
 2. **`config-server`** (`8888`) — does not register with Eureka; starts independently.
 3. **`eureka-server`** (`8761`) — self-preservation disabled for local/demo eviction responsiveness (`eviction-interval-timer-in-ms=5000`).

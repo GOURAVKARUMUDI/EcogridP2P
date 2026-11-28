@@ -10,7 +10,7 @@
 ## 1. Detailed Rubric Traceability Matrix
 
 | Criterion | Requirement | Implementation Files | Verification Method | Evidence | Status | Remaining Gap |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | **1. Microservices, Discovery & Configuration** | Modularized microservices with clear domain boundaries | `config-server/`, `eureka-server/`, `api-gateway/`, `prosumer-service/`, `telemetry-service/`, `matching-service/`, `settlement-service/` | Maven reactor build + live 7-service boot | `mvn -B clean verify` (235 tests PASS), `scripts/start_services.sh` | **VERIFIED** | None |
 | **1. Microservices, Discovery & Configuration** | Eureka dynamic service discovery & health monitoring | `eureka-server/`, `api-gateway/.../AdminHealthController.java`, `*/DatabaseIdentityInfoContributor.java` | Live Eureka registry query + `/api/admin/services/health` | `docs/phase-2/evidence/config-and-discovery-verification.txt` | **VERIFIED** | None |
 | **1. Microservices, Discovery & Configuration** | Centralized configuration (`config-server:8888`), profiles, overrides & security | `config-server/.../ConfigServerApplication.java`, `ConfigServerSecurityConfig.java`, `config-repo/*.properties`, all 5 client `application*.properties` | 11 automated tests + live startup logs | `ConfigServerApplicationTests` (11/11 PASS) + `config-and-discovery-verification.txt` | **VERIFIED** | None |
@@ -33,7 +33,7 @@
 ## 2. Evidence-Based Readiness Estimate (Self-Assessment Only)
 
 | Criterion | Estimated Readiness | Basis |
-|---|---:|---|
+| --- | ---: | --- |
 | 1. Microservices, Discovery and Configuration | **9.5 / 10** | Full 7-service stack + Config Server + Eureka + sanitized diagnostics all live-verified; Docker Compose updated & validated structurally (not container-executed locally due to missing Docker CLI). |
 | 2. JWT Authentication and Security | **10 / 10** | Defense-in-depth JWT + algorithm/issuer/header/actuator hardening, 0 high/critical npm vulns, full positive & negative security test coverage. |
 | 3. API Gateway and Integration | **10 / 10** | Live 2-instance round-robin LB (8/16 + 8/16), live 503 failover & 200 recovery, 4-thread PG concurrency + split-brain outbox protection, full 4-role SPA integration. |

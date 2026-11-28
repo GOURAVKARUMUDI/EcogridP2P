@@ -8,7 +8,7 @@
 ## 1. Executive Test Summary
 
 | Test Suite | Framework / Runner | Passed | Failed | Errors | Skipped |
-|---|---|---:|---:|---:|---:|
+| --- | --- | ---: | ---: | ---: | ---: |
 | `config-server` | JUnit 5, Spring Boot Test, Config Client | 11 | 0 | 0 | 0 |
 | `eureka-server` | JUnit 5, Spring Boot Test | 1 | 0 | 0 | 0 |
 | `api-gateway` | JUnit 5, WebTestClient, Reactor Test, AssertJ | 29 | 0 | 0 | 0 |

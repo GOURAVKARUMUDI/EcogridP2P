@@ -9,7 +9,7 @@
 ## 1. Environment & Toolchain Inventory
 
 | Component | Observed Version | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Local JVM | OpenJDK 21.0.12.1 (Homebrew, aarch64) | Compiles with `<maven.compiler.release>17</maven.compiler.release>` |
 | Maven | Apache Maven 3.9.14 | Reactor with 6 modules (7 after adding `config-server`) |
 | Spring Boot | 3.3.4 | `spring-boot-starter-parent` |
@@ -28,7 +28,7 @@
 Executed `mvn test -B` and frontend `npm run lint && npm test && npm run build`:
 
 | Module | Passed | Failed | Errors | Skipped |
-|---|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: |
 | `eureka-server` | 1 | 0 | 0 | 0 |
 | `api-gateway` | 25 | 0 | 0 | 0 |
 | `prosumer-service` | 36 | 0 | 0 | 0 |
@@ -59,6 +59,7 @@ Executed `mvn test -B` and frontend `npm run lint && npm test && npm run build`:
 ## 4. Identified Gaps, Defects & Security Findings
 
 ### High Priority — Architectural & Rubric Gaps
+
 1. **Missing Spring Cloud Config Server (`config-server`, port 8888):** No centralized configuration server or Config Client integration across gateway/business services.
 2. **Missing Consumer-Provider Contract Testing:** No automated contract test suite verifying the Matching Service ↔ Settlement Service HTTP contract (headers, auth, schemas, status codes).
 3. **Missing JaCoCo Code Coverage Reporting:** Root Maven reactor has no JaCoCo plugin or aggregate coverage report.
@@ -66,6 +67,7 @@ Executed `mvn test -B` and frontend `npm run lint && npm test && npm run build`:
 5. **Load Balancing Not Yet Live-Verified with Multiple Instances:** `lb://` is configured, but dual-instance registration and traffic distribution need repeatable scripts and actual execution evidence.
 
 ### High Priority — Verified Defects & Security Concerns
+
 6. **Bug — `prosumer-service/JwtAuthenticationFilter` `ObjectMapper` Missing `JavaTimeModule`:** `ErrorResponse` contains an `Instant` timestamp; `new ObjectMapper()` fails to serialize `Instant` on direct invalid JWT calls, causing HTTP 500 instead of 401. Same `ObjectMapper` issue in `api-gateway/JwtAuthenticationFilter` (falls back to minimal JSON, dropping `status`, `message`, `path`, `timestamp`). Also `prosumer-service` does not distinguish `TOKEN_EXPIRED` vs `TOKEN_INVALID` and does not safely handle malformed `prosumerId` UUID claim.
 7. **Security — Gateway `isPublic` Overly Broad `path.contains("/v3/api-docs")`:** Could match non-docs paths containing `/v3/api-docs`; must restrict to prefix `/v3/api-docs` only.
 8. **Security — Unprotected `/actuator/gateway` Exposure on API Gateway:** `management.endpoints.web.exposure.include=health,info,gateway` exposes gateway route inspection/mutation endpoints without authentication.
@@ -80,6 +82,7 @@ Executed `mvn test -B` and frontend `npm run lint && npm test && npm run build`:
 14. **Frontend Auth/Session Edge Cases:** `api.ts` 401 interceptor clears token but leaves stale `ecogrid.auth.prosumer` in `localStorage`; `AuthContext.tsx` does not guard `JSON.parse` or detect already-expired JWTs on initial load; `normalizeError` does not guard non-JSON error bodies.
 
 ### Medium Priority — Build Quality & Dependency Security
+
 15. **12 npm Vulnerabilities (`npm audit`):** 3 high (`vite`, `follow-redirects`, `source-map-js`) and 9 moderate (`@typescript-eslint/*`, `minimatch`, `postcss-selector-parser`, `react-router`/`react-router-dom`). Most have non-breaking fixes (`vite`, `@typescript-eslint/*`, transitive fixes); `react-router-dom` v7 is semver-major and needs careful evaluation.
 16. **Build Warnings:**
     - Duplicate `spring-boot-maven-plugin` `repackage` execution in root `pom.xml`.

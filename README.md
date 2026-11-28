@@ -9,7 +9,7 @@ EcoGrid enables renewable energy producers (**prosumers**) to record smart-meter
 ## Architecture & Services
 
 | Service / Module | Port | Responsibility | Owned Tables |
-|---|---:|---|---|
+| --- | ---: | --- | --- |
 | `config-server` | 8888 | Spring Cloud Config Server (native config repo, HTTP Basic Auth, non-sensitive config only) | — |
 | `eureka-server` | 8761 | Netflix Eureka Service Discovery Registry | — |
 | `api-gateway` | 8080 | Single entry point: `lb://` routing, JWT validation, CORS, correlation IDs, security headers, Swagger UI | — |
@@ -45,6 +45,7 @@ psql -d ecogrid_p2p -f supabase/seed.sql
 ### Environment Variables
 
 See [`.env.example`](.env.example). Never commit `.env` or real secrets. Key variables:
+
 - `CONFIG_SERVER_USERNAME` / `CONFIG_SERVER_PASSWORD` (Config Server Basic Auth)
 - `JWT_SECRET` (shared across gateway & all 4 services, >= 32 bytes)
 - `INTERNAL_SERVICE_TOKEN` (shared between `matching-service` and `settlement-service`)
@@ -69,12 +70,14 @@ npm --prefix ecogrid-frontend ci && npm --prefix ecogrid-frontend run dev
 Open `http://localhost:5173`. Demo accounts (password `Password@123`, from `supabase/seed.sql`): `admin@example.com`, `operator@example.com`, `prosumer@example.com`, `buyer@example.com`.
 
 Useful URLs:
+
 - **Config Server Health:** `http://localhost:8888/actuator/health`
 - **Eureka Dashboard:** `http://localhost:8761`
 - **API Gateway Health:** `http://localhost:8080/actuator/health`
 - **Unified Swagger UI:** `http://localhost:8080/swagger-ui.html`
 
 Stop everything cleanly:
+
 ```bash
 bash scripts/stop_services.sh
 ```

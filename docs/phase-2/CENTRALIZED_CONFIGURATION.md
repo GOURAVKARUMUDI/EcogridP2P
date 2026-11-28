@@ -5,6 +5,7 @@
 The dedicated `config-server` module (`config-server/pom.xml`, port `8888`, `@EnableConfigServer`) serves version-controlled, non-sensitive configuration from `config-server/src/main/resources/config-repo/` using the `native` backend (overridable via `CONFIG_REPO_LOCATIONS`).
 
 ### Centralized Files (`config-server/src/main/resources/config-repo/`)
+
 - **Shared defaults:** `application.properties` (Eureka heartbeats/fetch intervals, actuator exposure, JPA `open-in-view=false`, Caffeine LoadBalancer cache TTL/capacity, HTTP client timeouts, platform metadata).
 - **Environment profiles:** `application-dev.properties`, `application-test.properties`, `application-docker.properties`, `application-cloud.properties`.
 - **Service-specific files:** `api-gateway.properties`, `prosumer-service.properties`, `telemetry-service.properties`, `matching-service.properties`, `settlement-service.properties`.
@@ -23,7 +24,7 @@ The dedicated `config-server` module (`config-server/pom.xml`, port `8888`, `@En
 All 5 runtime services (`api-gateway`, `prosumer-service`, `telemetry-service`, `matching-service`, `settlement-service`) include `spring-cloud-starter-config`:
 
 | Mode / Profile | `spring.config.import` | `fail-fast` | Behavior if Config Server Unavailable |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Local Dev & Isolated Tests (`default`) | `optional:configserver:http://localhost:8888` | `false` | Graceful fallback to local `application.properties` so isolated `mvn test` runs without external dependencies. |
 | Docker Compose (`docker`) | `configserver:http://config-server:8888` | `true` | Deterministic startup failure; depends on `config-server` (`condition: service_healthy`). |
 | Cloud / Prod (`cloud`) | Configured via `CONFIG_SERVER_IMPORT` + strict secret validation | Configurable | No silent fallback to insecure defaults. |

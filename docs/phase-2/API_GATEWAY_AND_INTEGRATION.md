@@ -3,7 +3,7 @@
 ## 1. Gateway Routing Table (`api-gateway`)
 
 | Route ID | Predicates | Target (Eureka `lb://`) | Auth Required |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `prosumer-auth-route` | `/api/auth`, `/api/auth/**` | `lb://PROSUMER-SERVICE` | Public (headers stripped) |
 | `prosumer-service-route` | `/api/prosumers`, `/api/prosumers/**` | `lb://PROSUMER-SERVICE` | Bearer JWT |
 | `telemetry-service-route` | `/api/telemetry`, `/api/telemetry/**` | `lb://TELEMETRY-SERVICE` | Bearer JWT |
@@ -24,6 +24,7 @@
 ## 3. Live 2-Instance Load Balancing Verification
 
 Executed `bash scripts/demo_load_balancing.sh` (full output in [`docs/phase-2/evidence/load-balancing-demo.txt`](evidence/load-balancing-demo.txt)):
+
 - Launched primary `matching-service` (`8083`) and replica `matching-service` (`8093`, `instanceId=matching-service-replica-8093`).
 - Both instances registered `UP` in Eureka (`MATCHING-SERVICE`) and appeared `UP` in Gateway `GET /api/admin/services/health` (12ms and 14ms).
 - Sent 16 authenticated `GET /api/matching/listings` requests through `http://localhost:8080`.
@@ -32,6 +33,7 @@ Executed `bash scripts/demo_load_balancing.sh` (full output in [`docs/phase-2/ev
 ## 4. Live Downstream Failure & Automatic Recovery
 
 Executed against running stack (full output in [`docs/phase-2/evidence/resilience-recovery.txt`](evidence/resilience-recovery.txt)):
+
 1. Baseline: `GET http://localhost:8080/api/matching/listings` -> **HTTP 200**.
 2. Stopped `matching-service` (`8083`): Gateway returned **HTTP 503** (`{"status":503,"error":"SERVICE_UNAVAILABLE","message":"connection timed out after 3000 ms..."}`) — zero fake success responses.
 3. Restarted `matching-service` (`8083`): After Eureka re-registration and LB cache refresh, `GET /api/matching/listings` automatically recovered to **HTTP 200**.

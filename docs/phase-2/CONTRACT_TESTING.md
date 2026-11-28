@@ -5,6 +5,7 @@
 EcoGrid implements genuine consumer-driven contract verification between **Matching Service (Provider)** and **Settlement Service (Consumer)** using **Spring Cloud Contract 4.1.3 / 4.1.6** (compatible with Spring Boot 3.3.4 / Spring Cloud 2023.0.3 / Java 17–21).
 
 Unlike static JSON examples, Spring Cloud Contract guarantees both sides compile and execute against the exact same machine-verifiable specification during every `mvn clean verify` and CI run:
+
 1. **Provider (`matching-service`):** `spring-cloud-contract-maven-plugin` generates real JUnit 5 tests (`com.ecogrid.matching.contract.SettlementTest`) extending `MatchingContractBase` — which runs against the **real** `MatchingController`, **real** `JwtAuthorizationFilter`, **real** `GlobalExceptionHandler`, and **real** `TradeService` state machine — and packages verified WireMock stubs into `matching-service-1.0.0-stubs.jar`.
 2. **Consumer (`settlement-service`):** `MatchingServiceContractConsumerTest` uses `@AutoConfigureStubRunner(ids = "com.ecogrid:matching-service:1.0.0:stubs:0", stubsMode = CLASSPATH)` to launch the provider-verified stub JAR on a random port and drives the **real** `MatchingServiceClient` (with `LoadBalancerConfig`'s `JdkClientHttpRequestFactory`) against it.
 
@@ -13,7 +14,7 @@ Unlike static JSON examples, Spring Cloud Contract guarantees both sides compile
 ## 2. Verified Contract Scenarios (7 Provider + 7 Consumer = 14 Tests)
 
 | # | Contract File (`matching-service/src/test/resources/contracts/settlement/`) | Method & Path | Auth Header | Expected Status & Contract Assertions |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1 | `shouldReturnTradeByIdForInternalCaller.groovy` | `GET /api/matching/trades/{id}` | `X-Internal-Token` | `200 OK` — full `TradeResponse` schema (`tradeId`, `listingId`, `sellerId`, `buyerId`, `energyAmount`, `clearingPrice`, `tradeStatus`) |
 | 2 | `shouldReturn404WhenTradeNotFound.groovy` | `GET /api/matching/trades/{missingId}` | `X-Internal-Token` | `404 Not Found` (`TRADE_NOT_FOUND`) -> consumer throws `TradeNotFoundException` |
 | 3 | `shouldRejectUnauthorizedCallWithoutToken.groovy` | `GET /api/matching/trades/{id}` | None | `401 Unauthorized` (`AUTH_HEADER_MISSING`) |
