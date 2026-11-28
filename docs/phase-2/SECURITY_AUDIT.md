@@ -5,46 +5,56 @@
 
 ---
 
-## 1. Application Security Remediation Summary
+## 1. Application Security Remediation & Verification Summary
 
-| Finding | Severity | Remediation Applied | Verification |
+| Control / Finding | Severity | Remediation / Implementation | Automated & Live Verification | Status |
+| --- | --- | --- | --- | --- |
+| Exact JWT algorithm enforcement | High | `JwtService` signs explicitly with `Jwts.SIG.HS256`; `JwtValidator` (`api-gateway`), `JwtService` (`prosumer-service`), and all 3 `JwtAuthorizationFilter` classes (`telemetry`, `matching`, `settlement`) enforce exact `HS256` (`"HS256".equalsIgnoreCase(alg)`), rejecting `alg=none`, `HS384`, and `HS512`. | `GatewaySecurityComprehensiveTest`, `JwtServiceTest`, 3x `JwtAuthorizationFilterTest`, live JWT inspection | **VERIFIED** |
+| Issuer (`iss`) and audience (`aud`) validation | Medium | `JwtService` issues `iss=ecogrid-prosumer-service` and `aud=ecogrid-api`; all validators reject untrusted `iss` or `aud` claims. | `GatewaySecurityComprehensiveTest`, `JwtServiceTest`, 3x `JwtAuthorizationFilterTest` | **VERIFIED** |
+| Token expiration & secret strength | High | Startup fail-fast rejects empty secrets and secrets `< 32 bytes` (`256 bits`); expired tokens return `401 TOKEN_EXPIRED`. | `JwtValidatorTest`, `JwtServiceTest`, 3x `JwtAuthorizationFilterTest` | **VERIFIED** |
+| `prosumer-service` & `api-gateway` filter `ObjectMapper` lacked `JavaTimeModule` | High | Registered `JavaTimeModule` + disabled `WRITE_DATES_AS_TIMESTAMPS`; safe UUID parsing for `prosumerId` claim. | `ProsumerJwtAuthenticationFilterTest` (5 tests) | **VERIFIED** |
+| `api-gateway` `isPublic()` used `path.contains("/v3/api-docs")` | High | Restricted strictly to prefix `path.startsWith("/v3/api-docs")`. | `GatewaySecurityComprehensiveTest` | **VERIFIED** |
+| Gateway bypass & identity header spoofing | High | Gateway strips all client-sent `X-Auth-*` and `X-Internal-Token` headers; every downstream service independently verifies JWT signature/claims and wraps requests in `TrustedHeadersRequest` (`getHeader`, `getHeaders`, `getHeaderNames`). | `GatewaySecurityComprehensiveTest`, 3x `JwtAuthorizationFilterTest`, live direct-port `401` check | **VERIFIED** |
+| Inter-service authentication (`X-Internal-Token`) | High | Constant-time `MessageDigest.isEqual` verification in filters and `SettlementController.internalStatusByTradeId`; Gateway strips external `X-Internal-Token`. | `SettlementControllerTest`, `MatchingServiceContractConsumerTest`, 3x `JwtAuthorizationFilterTest` | **VERIFIED** |
+| RBAC, resource ownership & privilege escalation | High | Self-registration allows only `PROSUMER` and `BUYER`; `AccessGuard` enforces ownership and platform roles across all services. | `AccessGuardTest`, `AuthServiceTest`, `WalletControllerTest`, `ProsumerControllerTest`, `e2e_trading_flow.py` | **VERIFIED** |
+| Actuator endpoint protection & DB diagnostics | High | Gateway exposes only `health,info` (`/actuator/gateway` returns `404`); `DatabaseIdentityInfoContributor` sanitized to expose only `status`, `database`, `schema`. | Live curl (`404` on `/actuator/gateway/routes`, sanitized `/actuator/info`) | **VERIFIED** |
+| Config Server security | High | HTTP Basic Auth required on config endpoints, `/encrypt` & `/decrypt` denied (`403`), strong password enforced in `cloud`/`prod` profiles, zero secrets in `config-repo/`. | `ConfigServerApplicationTests` (8), `ConfigServerSecurityConfigTest` (3) | **VERIFIED** |
+| Gateway security headers & CORS | Low | `SecurityHeadersFilter` attaches `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Cache-Control: no-store` on `/api/**`. Explicit `CORS_ALLOWED_ORIGINS` (no wildcard `*` with credentials). | `GatewaySecurityComprehensiveTest` + live HTTP header inspection | **VERIFIED** |
+| Sensitive logging hygiene | Medium | No JWTs, passwords, or secrets logged; `X-Correlation-Id` logged via MDC. | Source inspection across all 7 modules | **VERIFIED** |
+| Frontend token storage risk | Medium | JWT stored in `localStorage` (`ecogrid.auth.token`) with atomic `clearStoredSession()`, `isTokenExpired()`, and safe `JSON.parse`. Trade-off documented: `localStorage` is susceptible to XSS; mitigated by React escaping, zero `dangerouslySetInnerHTML`, and `X-Frame-Options: DENY` / `nosniff`, with `HttpOnly` cookie migration recommended for production deployments. | `ecogrid-frontend/src/tests/api-auth.test.js` + source audit | **PARTIAL** (architectural XSS trade-off documented) |
+| `docker-compose.yml` secret enforcement | High | Mandatory `${JWT_SECRET:?...}` + Config Server credentials on all services; PostgreSQL bound to `127.0.0.1`. | `docker-compose.yml` static review (runtime execution `BLOCKED` by missing local Docker CLI) | **PARTIAL** |
+
+---
+
+## 2. Backend Maven Dependency Vulnerability Scan (OSV.dev)
+
+All **206 unique resolved runtime Maven artifacts** across all 7 Java service modules were extracted via `mvn dependency:list -DincludeScope=runtime` and queried against the live OSV.dev vulnerability database (`https://api.osv.dev/v1/querybatch`, Maven ecosystem):
+
+- **Artifacts scanned:** `206` unique `groupId:artifactId:version` runtime coordinates
+- **Known CVEs / OSV advisories found:** **`0`** (0 Critical, 0 High, 0 Moderate, 0 Low)
+- **Key BOM versions:** Spring Boot `3.3.4`, Spring Cloud `2023.0.3`, JJWT `0.12.6`, PostgreSQL JDBC `42.7.4`, Springdoc `2.6.0`, JaCoCo `0.8.12`, Spring Cloud Contract `4.1.6`.
+
+---
+
+## 3. Frontend Dependency Audit (`npm audit`) & Independent Exploitability Validation
+
+### Remediation Summary
+
+- **Baseline:** 12 vulnerabilities (3 High, 9 Moderate).
+- **After `npm audit fix`:** **0 Critical, 0 High**, 2 Moderate remaining (both tied to semver-major `react-router-dom` v6 -> v7 upgrade).
+
+### Code-Level Exploitability Audit of Remaining 2 Moderate Advisories
+
+An independent static code audit of every `ecogrid-frontend/src/**` file was performed for both advisories:
+
+| Advisory | Vulnerable API / Condition | Code-Level Evidence in `ecogrid-frontend/src/` | Exploitability Assessment |
 | --- | --- | --- | --- |
-| `prosumer-service` & `api-gateway` auth filter `ObjectMapper` lacked `JavaTimeModule` (direct invalid JWT threw HTTP 500 on `Instant` serialization) | High | Registered `JavaTimeModule` + disabled `WRITE_DATES_AS_TIMESTAMPS`; added `TOKEN_EXPIRED` differentiation and safe UUID parsing | `ProsumerJwtAuthenticationFilterTest` (5 tests) |
-| `api-gateway` `isPublic()` used `path.contains("/v3/api-docs")` | High | Restricted strictly to prefix `path.startsWith("/v3/api-docs")` | `GatewaySecurityComprehensiveTest` |
-| Unauthenticated `/actuator/gateway` exposed on API Gateway | High | Restricted `management.endpoints.web.exposure.include=health,info` | Live HTTP `404` verified |
-| `docker-compose.yml` omitted `JWT_SECRET` on telemetry, matching, and settlement services | High | Added mandatory `${JWT_SECRET:?...}` + Config Server credentials across all 5 services; bound PostgreSQL port to `127.0.0.1` | `docker-compose.yml` review |
-| `DatabaseIdentityInfoContributor` exposed `db_user`, `serverAddr`, `serverPort`, `backendPid` on public `/actuator/info` | Medium | Sanitized to expose only `status`, `database`, `schema` | Live `/actuator/info` verified |
-| Missing explicit JWT algorithm verification & issuer check | Medium | `JwtService` signs `HS256` with `iss=ecogrid-prosumer-service`; all validators allow only HMAC family (`HS256`/`HS384`/`HS512`) and reject `alg=none` and untrusted issuers | `GatewaySecurityComprehensiveTest`, `ProsumerJwtAuthenticationFilterTest` |
-| Missing Gateway HTTP security response headers | Low | Added `SecurityHeadersFilter` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cache-Control: no-store` on `/api/**`) | Unit test + live curl headers |
-| Public Config Server risk | High | Protected `config-server` with HTTP Basic Auth, denied `/encrypt`/`/decrypt`, enforced strong password in `cloud`/`prod` profiles, zero secrets in `config-repo/` | `ConfigServerApplicationTests` + `ConfigServerSecurityConfigTest` |
-| Frontend 401 left stale `ecogrid.auth.prosumer` in `localStorage` | Low | Added atomic `clearStoredSession()`, `isTokenExpired()`, and safe `JSON.parse` guard | Frontend unit tests (17/17) |
+| `GHSA-337j-9hxr-rhxg` (Arbitrary Constructor Injection via `deserializeErrors()` in SSR hydration) | Server-Side Rendering (`StaticRouter`, `ServerRouter`, `hydrateRoot`, `createStaticHandler`, or `deserializeErrors`) | `grep` across `ecogrid-frontend/src/` confirmed **0 occurrences** of `hydrateRoot`, `StaticRouter`, `ServerRouter`, `createStaticHandler`, `createBrowserRouter`, or `deserializeErrors`. Entry point `src/main.tsx` mounts client-only `createRoot(...).render(<BrowserRouter>...)`. | **Not exploitable** in current SPA architecture. |
+| `GHSA-wrjc-x8rr-h8h6` (Open redirect via backslash in `<Link>` / `useNavigate`) | Passing untrusted/attacker-controlled URLs or query-string redirect targets into `<Link to={...}>` or `navigate(...)` | `grep` across all 78 frontend source files verified **100% of `<Link>`, `<NavLink>`, `<Navigate>`, and `navigate()` calls** use either hardcoded static paths (`"/login"`, `"/register"`, `"/"`, `"/403"`, `NAV_BY_ROLE`), the closed 4-role switch `roleHomePath(role)`, or `/buyer/transactions?tradeId=${trade.tradeId}` / `/prosumer/settlements?tradeId=${trade.tradeId}` (where path prefix is hardcoded and `tradeId` is a query param from authenticated API data). Zero `next`/`redirect`/`returnUrl` query params are read or passed to router navigation. | **Not exploitable** in current codebase; schedule controlled React Router v7 upgrade post-submission. |
 
 ---
 
-## 2. Frontend Dependency Audit (`npm audit`)
+## 4. Secret & Credential Hygiene
 
-### Before Remediation (Baseline)
-
-- **12 vulnerabilities:** 3 High (`vite`, `follow-redirects`, `source-map-js`), 9 Moderate (`@typescript-eslint/*`, `minimatch`, `postcss-selector-parser`, `react-router`, `react-router-dom`).
-
-### After Non-Breaking Remediation (`npm audit fix`)
-
-- **Resolved 10 of 12 vulnerabilities** — **0 Critical, 0 High**!
-- **Remaining 2 Moderate vulnerabilities** (both require semver-major `react-router-dom@7.18.7`):
-
-| Package | Advisory | Severity | Direct/Transitive | Prod/Dev | Exploitability in EcoGrid | Mitigation & Future Action |
-| --- | --- | --- | --- | --- | --- | --- |
-| `react-router` / `react-router-dom` (`^6.28.1`) | `GHSA-337j-9hxr-rhxg`: Arbitrary Constructor Injection via `deserializeErrors()` in SSR Hydration | Moderate | Direct (`react-router-dom`) / Transitive (`react-router`) | Prod | **Not exploitable:** EcoGrid is a pure client-side Vite SPA with zero Server-Side Rendering (SSR) or hydration. | CI enforces `npm audit --audit-level=high`; schedule controlled v7 migration post-submission. |
-| `react-router` / `react-router-dom` (`^6.28.1`) | `GHSA-wrjc-x8rr-h8h6`: Open redirect via backslash in `<Link>` / `useNavigate` | Moderate | Direct / Transitive | Prod | **Not exploitable:** All `<Link>` and `navigate()` targets in EcoGrid are static internal routes (no user-supplied redirect URL parameters). | Maintain static-route-only navigation; upgrade to `react-router-dom` v7 in a dedicated major-version PR. |
-
-### Deprecated Dependencies Evaluation
-
-- **ESLint 9.17.0 / `@typescript-eslint/*` 8.x:** Updated via `npm audit fix`; zero lint errors/warnings with flat config (`eslint.config.js`).
-- **Recharts 2.13.3:** Retained on 2.x to avoid breaking chart component APIs in React 18; zero high/critical CVEs reported by `npm audit`.
-
----
-
-## 3. Backend Dependency & Secret Hygiene
-
-- Spring Boot `3.3.4`, Spring Cloud `2023.0.3`, JJWT `0.12.6`, Springdoc `2.6.0`, JaCoCo `0.8.12`, Spring Cloud Contract `4.1.6` — all aligned with official BOMs without unsupported version skew.
-- Zero secrets, `.env` files, private keys, or live JWTs committed to Git.
+- Zero `.env` files, private keys, database passwords, or live JWT tokens committed to Git.
+- Every staged diff is verified free of secrets before commit.

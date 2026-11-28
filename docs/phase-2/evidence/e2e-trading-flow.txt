@@ -1,4 +1,4 @@
-EcoGrid E2E against http://localhost:8080  (2026-11-28 21:45:53)
+EcoGrid E2E against http://localhost:8080  (2026-11-28 22:08:54)
 
 [PASS] Register seller (PROSUMER): HTTP 201 (expected 201)
 [PASS] Login seller -> JWT: HTTP 200 (expected 200)

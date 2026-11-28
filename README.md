@@ -57,7 +57,7 @@ See [`.env.example`](.env.example). Never commit `.env` or real secrets. Key var
 ## Quick Start (Local Maven / JARs)
 
 ```bash
-# 1. Build all modules (runs all 235 tests, 14 contract tests, and generates JaCoCo reports)
+# 1. Build all modules (runs all 265 backend tests including 14 contract tests, and generates JaCoCo reports)
 mvn -B clean verify
 
 # 2. Start all 7 backend services in dependency order (Config Server -> Eureka -> Services -> Gateway)
@@ -111,7 +111,7 @@ bash scripts/demo_load_balancing.sh
 python3 scripts/e2e_trading_flow.py
 
 # Live Chromium Playwright E2E + PostgreSQL verification (requires running stack + frontend on :5173)
-npx --prefix ecogrid-frontend playwright test
+cd ecogrid-frontend && npx playwright test
 ```
 
 ---
@@ -127,7 +127,7 @@ npx --prefix ecogrid-frontend playwright test
 - [Testing Report](docs/phase-2/TESTING_REPORT.md) · [Contract Testing](docs/phase-2/CONTRACT_TESTING.md) · [JaCoCo Coverage](docs/phase-2/CODE_COVERAGE.md)
 - [Security & Dependency Audit](docs/phase-2/SECURITY_AUDIT.md)
 - [Review 1 Task Traceability](docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md) · [Review 2 Rubric Matrix](docs/phase-2/REVIEW_2_RUBRIC_MATRIX.md)
-- [Faculty Demonstration Guide](docs/phase-2/DEMONSTRATION_GUIDE.md) · [Final Report](docs/phase-2/FINAL_IMPLEMENTATION_REPORT.md) · [Known Limitations](docs/phase-2/KNOWN_LIMITATIONS.md)
+- [10-Minute Faculty Demo Script](docs/phase-2/TEN_MINUTE_DEMO_SCRIPT.md) · [Faculty Demonstration Guide](docs/phase-2/DEMONSTRATION_GUIDE.md) · [Final Acceptance Report](docs/phase-2/FINAL_ACCEPTANCE_REPORT.md) · [Final Implementation Report](docs/phase-2/FINAL_IMPLEMENTATION_REPORT.md) · [Known Limitations](docs/phase-2/KNOWN_LIMITATIONS.md)
 - [Postman Collection](docs/phase-2/postman/EcoGrid_Phase2.postman_collection.json) & [Local Environment](docs/phase-2/postman/EcoGrid_Local.postman_environment.json)
 
 ---
