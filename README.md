@@ -1,89 +1,136 @@
-# EcoGrid — Peer-to-Peer Renewable Energy Trading (PS050)
+# EcoGrid P2P — Peer-to-Peer Renewable Energy Trading Platform (Phase 2)
 
-EcoGrid lets households and organisations that produce renewable energy ("prosumers") list surplus kWh for sale, and lets buyers purchase it directly from them. It is a Spring Boot microservices backend with a React frontend.
+EcoGrid enables renewable energy producers (**prosumers**) to record smart-meter telemetry, publish surplus kWh listings, and trade directly with **buyers** through a Spring Boot microservices architecture with centralized configuration, dynamic discovery, defense-in-depth JWT security, simulated INR wallets, transactional-outbox settlement, and a React + TypeScript dashboard.
 
-> **What is simulated.** Trades, wallet balances and "energy transfer" are software records only. No real money moves (the wallet is demo INR with a "simulated" flag), and no physical electricity is dispatched. The SHA-256 "micro-ledger" is an integrity check inside one database, not a blockchain. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+> **Simulation Boundary:** Energy delivery ("transfer"), wallet balances (`simulated: true`, demo INR), and the SHA-256 micro-ledger are software simulations stored in PostgreSQL. No physical electricity is dispatched, no real money is moved, and no blockchain network is connected.
 
-## Services
+---
 
-| Service | Port | Owns | Purpose |
-|---|---|---|---|
-| `eureka-server` | 8761 | — | Service registry |
-| `api-gateway` | 8080 | — | Single entry point: routing via Eureka, JWT check, CORS, correlation IDs, Swagger aggregation |
-| `prosumer-service` | 8081 | `prosumers`, `audit_logs` | Registration, login (BCrypt + JWT), profiles, admin user management, audit trail |
-| `telemetry-service` | 8082 | `telemetry` | Meter readings: kWh generated / consumed |
-| `matching-service` | 8083 | `energy_listings`, `trades` | Listings, price-time matching engine, trade lifecycle |
-| `settlement-service` | 8084 | `settlements`, `wallets`, `wallet_transactions` | Settlement, simulated wallet, SHA-256 micro-ledger |
-| `ecogrid-frontend` | 5173 (dev) | — | React + TypeScript UI for 4 roles |
+## Architecture & Services
 
-Roles: `PROSUMER` (sells and buys), `BUYER` (buys), `OPERATOR` (grid monitoring), `ADMIN` (platform administration). Only `PROSUMER` and `BUYER` can self-register.
+| Service / Module | Port | Responsibility | Owned Tables |
+|---|---:|---|---|
+| `config-server` | 8888 | Spring Cloud Config Server (native config repo, HTTP Basic Auth, non-sensitive config only) | — |
+| `eureka-server` | 8761 | Netflix Eureka Service Discovery Registry | — |
+| `api-gateway` | 8080 | Single entry point: `lb://` routing, JWT validation, CORS, correlation IDs, security headers, Swagger UI | — |
+| `prosumer-service` | 8081 | Registration, login (BCrypt + HS256 JWT), profiles, admin user CRUD, audit logs | `prosumers`, `audit_logs` |
+| `telemetry-service` | 8082 | Minute-level meter readings (generation, consumption, net surplus) | `telemetry` |
+| `matching-service` | 8083 | Listings CRUD, price-time matching (`FOR UPDATE`), trade lifecycle, stale `SETTLING` guard | `energy_listings`, `trades` |
+| `settlement-service` | 8084 | Server-computed settlement, simulated INR wallet, SHA-256 micro-ledger, transactional outbox | `settlements`, `wallets`, `wallet_transactions`, `settlement_outbox` |
+| `ecogrid-frontend` | 5173 (dev) / 4173 | React 18 + TypeScript + Tailwind SPA (`ADMIN`, `OPERATOR`, `PROSUMER`, `BUYER`) | — |
+| `coverage-report` | — | JaCoCo 0.8.12 aggregate coverage module | — |
 
-## Quick start (macOS / Linux, local PostgreSQL)
+Roles: `PROSUMER` (sells & buys), `BUYER` (buys), `OPERATOR` (grid monitoring), `ADMIN` (platform administration). Public self-registration allows only `PROSUMER` and `BUYER`.
 
-Prerequisites: Java 17+, Maven 3.9+, Node 20+, PostgreSQL 15+ on port 5432 (or 5433).
+---
+
+## Technology Stack
+
+- **Backend:** Java 17 target (Java 21 runtime compatible), Spring Boot `3.3.4`, Spring Cloud `2023.0.3`, Spring Security, JJWT `0.12.6`, Spring Cloud Gateway, Spring Cloud Config, Netflix Eureka, Caffeine LoadBalancer Cache, Spring Data JPA, Flyway, PostgreSQL 16/18, Springdoc OpenAPI `2.6.0`.
+- **Testing & Quality:** JUnit 5, Mockito, AssertJ, MockMvc, WebTestClient, Spring Cloud Contract `4.1.6` (Verifier + Stub Runner), JaCoCo `0.8.12`, Node.js `node:test`, Playwright `1.65.1`, GitHub Actions CI.
+- **Frontend:** React `18.3.1`, TypeScript `5.7.2`, Vite `6.4.6`, Tailwind CSS `3.4.17`, Axios, Recharts.
+
+---
+
+## Prerequisites & Database Setup
+
+Prerequisites: Java 17+, Maven 3.9+, Node.js 20+, PostgreSQL 15+ on `localhost:5432` (or `5433`).
 
 ```bash
 createdb ecogrid_p2p
-```
-
-```bash
 for f in supabase/migrations/*.sql; do psql -d ecogrid_p2p -v ON_ERROR_STOP=1 -f "$f"; done
-```
-
-```bash
 psql -d ecogrid_p2p -f supabase/seed.sql
 ```
 
-The services read `DB_USERNAME` / `DB_PASSWORD` (defaults `postgres` / `root`) and `JWT_SECRET` (a dev-only default is built in; always set your own outside local development). Then:
+### Environment Variables
+
+See [`.env.example`](.env.example). Never commit `.env` or real secrets. Key variables:
+- `CONFIG_SERVER_USERNAME` / `CONFIG_SERVER_PASSWORD` (Config Server Basic Auth)
+- `JWT_SECRET` (shared across gateway & all 4 services, >= 32 bytes)
+- `INTERNAL_SERVICE_TOKEN` (shared between `matching-service` and `settlement-service`)
+- `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`
+- `CORS_ALLOWED_ORIGINS` (default `http://localhost:5173,http://localhost:4173`)
+
+---
+
+## Quick Start (Local Maven / JARs)
 
 ```bash
-mvn clean package -DskipTests && bash scripts/start_services.sh
+# 1. Build all modules (runs all 235 tests, 14 contract tests, and generates JaCoCo reports)
+mvn -B clean verify
+
+# 2. Start all 7 backend services in dependency order (Config Server -> Eureka -> Services -> Gateway)
+bash scripts/start_services.sh
+
+# 3. Start React frontend
+npm --prefix ecogrid-frontend ci && npm --prefix ecogrid-frontend run dev
 ```
 
+Open `http://localhost:5173`. Demo accounts (password `Password@123`, from `supabase/seed.sql`): `admin@example.com`, `operator@example.com`, `prosumer@example.com`, `buyer@example.com`.
+
+Useful URLs:
+- **Config Server Health:** `http://localhost:8888/actuator/health`
+- **Eureka Dashboard:** `http://localhost:8761`
+- **API Gateway Health:** `http://localhost:8080/actuator/health`
+- **Unified Swagger UI:** `http://localhost:8080/swagger-ui.html`
+
+Stop everything cleanly:
 ```bash
-npm --prefix ecogrid-frontend install && npm --prefix ecogrid-frontend run dev
+bash scripts/stop_services.sh
 ```
-
-Open http://localhost:5173. Demo accounts (password `Password@123`, from `supabase/seed.sql`): `admin@example.com`, `operator@example.com`, `prosumer@example.com`, `buyer@example.com`. The login page has one-click buttons for each.
-
-Useful URLs: Eureka dashboard http://localhost:8761 · Swagger UI (all services) http://localhost:8080/swagger-ui.html · Gateway health http://localhost:8080/actuator/health
-
-Stop everything with `bash scripts/stop_services.sh`. On macOS you can also double-click `start-all.command` / `stop-all.command`.
 
 ## Docker Compose
 
 ```bash
 cp .env.example .env
-```
-
-Fill in `JWT_SECRET`, `INTERNAL_SERVICE_TOKEN` and `DB_PASSWORD`, then:
-
-```bash
+# Fill in strong JWT_SECRET, INTERNAL_SERVICE_TOKEN, CONFIG_SERVER_PASSWORD, and DB_PASSWORD
 docker compose up --build
 ```
 
-In this mode each service gets its own database, created by Flyway migrations in `*/src/main/resources/db/`. Those migrations were verified by booting each service against an empty database; the full Compose stack itself was not run here because Docker is not installed on the development machine.
+In `docker` profile, each service uses its own PostgreSQL database initialized via `docker/init-db.sql` + Flyway and requires `config-server` (`fail-fast=true`).
 
-## Tests
+---
 
-```bash
-mvn clean test
-```
+## Testing, Contract Verification & Coverage
 
 ```bash
-npm --prefix ecogrid-frontend test
-```
+# Full backend unit + integration + PostgreSQL + Spring Cloud Contract + JaCoCo aggregate report
+mvn -B clean verify
+open coverage-report/target/site/jacoco-aggregate/index.html
 
-```bash
+# Frontend lint, unit tests, production build, and high/critical vulnerability gate
+cd ecogrid-frontend && npm run lint && npm test && npm run build && npm audit --audit-level=high
+
+# Live 2-instance round-robin load balancing demonstration (ports 8083 + 8093)
+bash scripts/demo_load_balancing.sh
+
+# Live 45-check API trading, security & settlement verification
 python3 scripts/e2e_trading_flow.py
+
+# Live Chromium Playwright E2E + PostgreSQL verification (requires running stack + frontend on :5173)
+npx --prefix ecogrid-frontend playwright test
 ```
 
-The backend tests need the local `ecogrid_p2p` database (some tests boot the full Spring context against it). The last command runs 45 live checks against a running stack. Latest run: [docs/evidence/e2e-trading-flow-2026-11-28.txt](docs/evidence/e2e-trading-flow-2026-11-28.txt). CI runs the same backend and frontend checks on every push: [.github/workflows/ci.yml](.github/workflows/ci.yml).
+---
 
-## Documentation
+## Phase 2 Documentation & Postman Collection
 
-- [Architecture and diagrams](docs/ARCHITECTURE.md)
-- [API reference](docs/REVIEW2_API_REFERENCE.md); live, always-current docs in Swagger UI at http://localhost:8080/swagger-ui.html
-- [Latest end-to-end run](docs/evidence/e2e-trading-flow-2026-11-28.txt)
+- [Phase 2 Architecture & Diagrams](docs/phase-2/ARCHITECTURE.md)
+- [Microservices & Discovery](docs/phase-2/MICROSERVICES_AND_DISCOVERY.md)
+- [Centralized Configuration (Config Server)](docs/phase-2/CENTRALIZED_CONFIGURATION.md)
+- [JWT Security Architecture](docs/phase-2/JWT_SECURITY.md)
+- [API Gateway & Load Balancing](docs/phase-2/API_GATEWAY_AND_INTEGRATION.md)
+- [Database, Trading Workflow & Transactional Outbox](docs/phase-2/DATABASE_AND_SETTLEMENT.md)
+- [Testing Report](docs/phase-2/TESTING_REPORT.md) · [Contract Testing](docs/phase-2/CONTRACT_TESTING.md) · [JaCoCo Coverage](docs/phase-2/CODE_COVERAGE.md)
+- [Security & Dependency Audit](docs/phase-2/SECURITY_AUDIT.md)
+- [Review 1 Task Traceability](docs/phase-2/REVIEW_1_TASK_TRACEABILITY.md) · [Review 2 Rubric Matrix](docs/phase-2/REVIEW_2_RUBRIC_MATRIX.md)
+- [Faculty Demonstration Guide](docs/phase-2/DEMONSTRATION_GUIDE.md) · [Final Report](docs/phase-2/FINAL_IMPLEMENTATION_REPORT.md) · [Known Limitations](docs/phase-2/KNOWN_LIMITATIONS.md)
+- [Postman Collection](docs/phase-2/postman/EcoGrid_Phase2.postman_collection.json) & [Local Environment](docs/phase-2/postman/EcoGrid_Local.postman_environment.json)
 
-The other `docs/REVIEW2_*.md` files are the Review 2 record and are kept for history; where they disagree with the architecture doc or Swagger, those describe the current system.
+---
+
+## Troubleshooting
+
+- **Port already in use:** Run `bash scripts/stop_services.sh` to release ports `8888, 8761, 8080–8084, 8093`.
+- **Multiple local PostgreSQL clusters (`5432` vs `5433`):** Run `python3 scripts/db_connectivity_diagnostic.py` to confirm which cluster holds `ecogrid_p2p`.
+- **Service returns `503 SERVICE_UNAVAILABLE` right after restart:** Wait 10–15 seconds for Eureka registration and the Gateway's 10-second Caffeine LoadBalancer cache to refresh.

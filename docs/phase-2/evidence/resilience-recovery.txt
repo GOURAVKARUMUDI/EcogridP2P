@@ -1,0 +1,12 @@
+=== LIVE DOWNSTREAM FAILURE & RECOVERY VERIFICATION ===
+1. Baseline before outage:
+   GET /api/matching/listings -> HTTP 200
+2. Stopping matching-service listener (PID 99315) to simulate downstream outage...
+   Calling Gateway while matching-service is DOWN:
+   HTTP 503 | body: {"timestamp":"2026-11-28T16:16:40.223844Z","status":503,"error":"SERVICE_UNAVAILABLE","message":"connection timed out after 3000 ms: /10.121.21.241:8083","path":"/api/matching/listings"}
+3. Restarting matching-service (port 8083)...
+   [OK] matching-service back UP (PID 2650)
+   Waiting 14s for Eureka re-registration & Gateway LB cache refresh...
+4. Verifying automatic recovery through API Gateway:
+   GET /api/matching/listings -> HTTP 200
+=== [PASS] Downstream Failure (503) & Automatic Recovery (200) VERIFIED ===

@@ -1,0 +1,85 @@
+=== 1. CONFIG SERVER HEALTH ===
+{"status":"UP","groups":["liveness","readiness"]}
+=== 2. CONFIG SERVER UNAUTHENTICATED REJECTION ===
+HTTP 401
+=== 3. CONFIG SERVER AUTHENTICATED FETCH ===
+{
+    "name": "matching-service",
+    "profiles": [
+        "default"
+    ],
+    "label": null,
+    "version": null,
+    "state": null,
+    "propertySources": [
+        {
+            "name": "classpath:/config-repo/matching-service.properties",
+            "source": {
+                "ecogrid.service.role": "order-matching-engine",
+                "ecogrid.trade.settling-timeout-seconds": "60",
+                "ecogrid.trade.settling-sweep-ms": "15000",
+                "logging.level.com.ecogrid.matching": "INFO"
+            }
+        },
+        {
+            "name": "classpath:/config-repo/application.properties",
+            "source": {
+                "ecogrid.config.source": "config-server",
+                "ecogrid.platform.name": "EcoGrid P2P Energy Trading Platform",
+                "ecogrid.platform.version": "2.0.0",
+                "eureka.instance.prefer-ip-address": "true",
+                "eureka.instance.lease-renewal-interval-in-seconds": "10",
+                "eureka.instance.lease-expiration-duration-in-seconds": "30",
+                "eureka.client.registry-fetch-interval-seconds": "5",
+                "management.endpoints.web.exposure.include": "health,info",
+                "management.endpoint.health.show-details": "when_authorized",
+                "management.endpoint.health.probes.enabled": "true",
+                "info.config.source": "config-server",
+                "info.platform.name": "${ecogrid.platform.name}",
+                "info.platform.version": "${ecogrid.platform.version}",
+                "spring.jpa.open-in-view": "false",
+                "spring.jpa.properties.hibernate.format_sql": "false",
+                "spring.cloud.loadbalancer.cache.enabled": "true",
+                "spring.cloud.loadbalancer.cache.ttl": "10s",
+                "spring.cloud.loadbalancer.cache.capacity": "256",
+                "ecogrid.http.connect-timeout-ms": "2000",
+                "ecogrid.http.read-timeout-ms": "5000"
+            }
+        }
+    ]
+}
+=== 4. PROOF SERVICES FETCHED FROM CONFIG SERVER (STARTUP LOGS) ===
+2026-11-28T21:42:44.369+05:30  INFO [] 99317 --- [api-gateway] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-11-28T21:42:44.370+05:30  INFO [] 99317 --- [api-gateway] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Located environment: name=api-gateway, profiles=[default], label=null, version=null, state=null
+2026-11-28T21:42:44.248+05:30  INFO 99313 --- [prosumer-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-11-28T21:42:44.249+05:30  INFO 99313 --- [prosumer-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Located environment: name=prosumer-service, profiles=[default], label=null, version=null, state=null
+2026-11-28T21:42:44.253+05:30  INFO 99314 --- [telemetry-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-11-28T21:42:44.253+05:30  INFO 99314 --- [telemetry-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Located environment: name=telemetry-service, profiles=[default], label=null, version=null, state=null
+2026-11-28T21:42:44.364+05:30  INFO 99315 --- [matching-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-11-28T21:42:44.364+05:30  INFO 99315 --- [matching-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Located environment: name=matching-service, profiles=[default], label=null, version=null, state=null
+2026-11-28T21:42:44.330+05:30  INFO 99316 --- [settlement-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Fetching config from server at : http://localhost:8888
+2026-11-28T21:42:44.330+05:30  INFO 99316 --- [settlement-service] [           main] o.s.c.c.c.ConfigServerConfigDataLoader   : Located environment: name=settlement-service, profiles=[default], label=null, version=null, state=null
+=== 5. SANITIZED /actuator/info (CONFIG SOURCE + SAFE DB IDENTITY) ===
+{
+    "databaseIdentity": {
+        "status": "CONNECTED",
+        "database": "ecogrid_p2p",
+        "schema": "public"
+    }
+}
+=== 6. GATEWAY ACTUATOR LOCKDOWN (/actuator/gateway/routes MUST NOT BE EXPOSED) ===
+HTTP 404
+=== 7. GATEWAY SECURITY HEADERS & CORRELATION ID ===
+HTTP/1.1 200 OK
+X-Correlation-Id: 4c0cac89-288d-4685-a64d-bf7a139bd327
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: strict-origin-when-cross-origin
+Cache-Control: no-store
+X-Correlation-Id: 4c0cac89-288d-4685-a64d-bf7a139bd327
+=== 8. EUREKA REGISTERED SERVICES ===
+  - API-GATEWAY          | 10.121.21.241:api-gateway:8080 | port=8080 | status=UP
+  - MATCHING-SERVICE     | 10.121.21.241:matching-service:8083 | port=8083 | status=UP
+  - PROSUMER-SERVICE     | 10.121.21.241:prosumer-service:8081 | port=8081 | status=UP
+  - SETTLEMENT-SERVICE   | 10.121.21.241:settlement-service:8084 | port=8084 | status=UP
+  - TELEMETRY-SERVICE    | 10.121.21.241:telemetry-service:8082 | port=8082 | status=UP

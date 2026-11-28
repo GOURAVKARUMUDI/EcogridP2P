@@ -1,0 +1,12 @@
+
+Running 6 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/ecogrid.spec.ts:37:3 › EcoGrid P2P Full-Stack Browser E2E + PostgreSQL Verification › UI-01: Register PROSUMER & BUYER via UI and verify PostgreSQL persistence (2.4s)
+  ✓  2 [chromium] › e2e/ecogrid.spec.ts:67:3 › EcoGrid P2P Full-Stack Browser E2E + PostgreSQL Verification › UI-02: PROSUMER telemetry submission, listing creation, profile update & reload persistence (2.6s)
+  ✓  3 [chromium] › e2e/ecogrid.spec.ts:117:3 › EcoGrid P2P Full-Stack Browser E2E + PostgreSQL Verification › UI-03: BUYER wallet deposit, marketplace purchase, transfer, PROSUMER settlement & DB sync (4.9s)
+  ✓  4 [chromium] › e2e/ecogrid.spec.ts:191:3 › EcoGrid P2P Full-Stack Browser E2E + PostgreSQL Verification › UI-04: OPERATOR monitoring views load live DB data & enforce role boundaries (1.9s)
+  ✓  5 [chromium] › e2e/ecogrid.spec.ts:207:3 › EcoGrid P2P Full-Stack Browser E2E + PostgreSQL Verification › UI-05: ADMIN users pagination, audit logs attribution & service health (1.8s)
+TRACE_RESULT={"createdId":"0bb02966-93ca-4700-b747-38e75d0cc69f","email":"ecogrid_persistence_test_dhgilz@example.com","url":"http://localhost:8080/api/auth/register","row5432":"0bb02966-93ca-4700-b747-38e75d0cc69f|ecogrid_persistence_test_dhgilz@example.com|ECOGRID_PERSISTENCE_TEST_DHGILZ|PROSUMER|ACTIVE","count5433":"0"}
+  ✓  6 [chromium] › e2e/persistence_trace.spec.ts:17:3 › Live Persistence Trace & False-Success Prevention › TRACE-01: Live frontend user creation -> Gateway -> Prosumer -> PostgreSQL :5432 + False-Success Guard (3.0s)
+
+  6 passed (17.5s)

@@ -23,6 +23,8 @@ cleanup() {
         echo "--> Stopping matching-service replica (PID $REPLICA_PID on port $REPLICA_PORT)..."
         kill "$REPLICA_PID" 2>/dev/null || true
         wait "$REPLICA_PID" 2>/dev/null || true
+        curl -s -X DELETE "http://localhost:8761/eureka/apps/MATCHING-SERVICE/matching-service-replica-${REPLICA_PORT}" >/dev/null 2>&1 || true
+        sleep 12
     fi
 }
 trap cleanup EXIT
@@ -126,7 +128,7 @@ ADMIN_JWT=$(curl -fsS -X POST "http://localhost:8080/api/auth/login" \
 curl -fsS -H "Authorization: Bearer ${ADMIN_JWT}" "http://localhost:8080/api/admin/services/health" | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
-matching = [s for s in d.get('services', []) if s.get('serviceId', '').lower() == 'matching-service']
+matching = [s for s in d.get('services', []) if s.get('serviceName', '').lower() == 'matching-service']
 print(f'[OK] Gateway /api/admin/services/health sees {len(matching)} matching-service instances:')
 for m in matching:
     print(f\"     - {m['instanceId']} | {m['uri']} | status={m['status']} ({m['responseTimeMs']}ms)\")
