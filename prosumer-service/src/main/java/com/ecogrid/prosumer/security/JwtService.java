@@ -24,8 +24,9 @@ import java.util.Optional;
 @Service
 public class JwtService {
 
-    public static final java.util.Set<String> ALLOWED_ALGORITHMS = java.util.Set.of("HS256", "HS384", "HS512");
+    public static final String EXPECTED_ALGORITHM = "HS256";
     public static final String ISSUER = "ecogrid-prosumer-service";
+    public static final String AUDIENCE = "ecogrid-api";
 
     private final SecretKey signingKey;
     private final long expirationMs;
@@ -48,6 +49,7 @@ public class JwtService {
 
         String token = Jwts.builder()
                 .issuer(ISSUER)
+                .audience().add(AUDIENCE).and()
                 .subject(prosumer.getEmail())
                 .claim("prosumerId", prosumer.getProsumerId())
                 .claim("role", prosumer.getRole().name())
@@ -74,12 +76,16 @@ public class JwtService {
                     .build()
                     .parseSignedClaims(token);
             String alg = jws.getHeader().getAlgorithm();
-            if (alg == null || !ALLOWED_ALGORITHMS.contains(alg.toUpperCase(java.util.Locale.ROOT))) {
+            if (!EXPECTED_ALGORITHM.equalsIgnoreCase(alg)) {
                 return ParseResult.fail("TOKEN_INVALID");
             }
             Claims claims = jws.getPayload();
             String issuer = claims.getIssuer();
             if (StringUtils.hasText(issuer) && !ISSUER.equals(issuer)) {
+                return ParseResult.fail("TOKEN_INVALID");
+            }
+            var audiences = claims.getAudience();
+            if (audiences != null && !audiences.isEmpty() && !audiences.contains(AUDIENCE)) {
                 return ParseResult.fail("TOKEN_INVALID");
             }
             if (!StringUtils.hasText(claims.getSubject())) {

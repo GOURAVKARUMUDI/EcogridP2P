@@ -38,9 +38,63 @@ class JwtServiceTest {
         Optional<Claims> claims = jwtService.parseClaims(token.token());
 
         assertThat(claims).isPresent();
+        assertThat(claims.get().getIssuer()).isEqualTo(JwtService.ISSUER);
+        assertThat(claims.get().getAudience()).contains(JwtService.AUDIENCE);
         assertThat(claims.get().getSubject()).isEqualTo("anita@ecogrid.dev");
         assertThat(claims.get().get("role", String.class)).isEqualTo("PROSUMER");
         assertThat(claims.get().get("prosumerId", String.class)).isEqualTo(TEST_UUID.toString());
+    }
+
+    @Test
+    void nonHs256AlgorithmAndUntrustedClaims_areRejected() {
+        JwtProperties props = new JwtProperties();
+        String longSecret = "01234567890123456789012345678901234567890123456789012345678901234567";
+        props.setSecret(longSecret);
+        props.setExpirationMs(60_000);
+        JwtService jwtService = new JwtService(props);
+        var key = io.jsonwebtoken.security.Keys.hmacShaKeyFor(longSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        String hs512 = io.jsonwebtoken.Jwts.builder()
+                .issuer(JwtService.ISSUER)
+                .audience().add(JwtService.AUDIENCE).and()
+                .subject("anita@ecogrid.dev")
+                .claim("role", "PROSUMER")
+                .claim("prosumerId", TEST_UUID.toString())
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, io.jsonwebtoken.Jwts.SIG.HS512)
+                .compact();
+        assertThat(jwtService.parseAndValidate(hs512).valid()).isFalse();
+
+        String wrongIssuer = io.jsonwebtoken.Jwts.builder()
+                .issuer("other-issuer")
+                .audience().add(JwtService.AUDIENCE).and()
+                .subject("anita@ecogrid.dev")
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, io.jsonwebtoken.Jwts.SIG.HS256)
+                .compact();
+        assertThat(jwtService.parseAndValidate(wrongIssuer).valid()).isFalse();
+
+        String wrongAud = io.jsonwebtoken.Jwts.builder()
+                .issuer(JwtService.ISSUER)
+                .audience().add("wrong-aud").and()
+                .subject("anita@ecogrid.dev")
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, io.jsonwebtoken.Jwts.SIG.HS256)
+                .compact();
+        assertThat(jwtService.parseAndValidate(wrongAud).valid()).isFalse();
+
+        String noSubject = io.jsonwebtoken.Jwts.builder()
+                .issuer(JwtService.ISSUER)
+                .audience().add(JwtService.AUDIENCE).and()
+                .issuedAt(new java.util.Date())
+                .expiration(new java.util.Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, io.jsonwebtoken.Jwts.SIG.HS256)
+                .compact();
+        assertThat(jwtService.parseAndValidate(noSubject).valid()).isFalse();
+        assertThat(jwtService.parseAndValidate("").valid()).isFalse();
     }
 
     @Test

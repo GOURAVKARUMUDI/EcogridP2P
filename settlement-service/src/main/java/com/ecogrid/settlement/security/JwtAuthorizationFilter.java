@@ -103,14 +103,19 @@ public class JwtAuthorizationFilter extends OncePerRequestFilter {
             Jws<Claims> jws = Jwts.parser().verifyWith(signingKey).build()
                     .parseSignedClaims(authHeader.substring(7).trim());
             String alg = jws.getHeader().getAlgorithm();
-            if (alg == null || !Set.of("HS256", "HS384", "HS512").contains(alg.toUpperCase(Locale.ROOT))) {
-                writeUnauthorized(request, response, "TOKEN_INVALID", "Unsupported JWT signing algorithm.");
+            if (!"HS256".equalsIgnoreCase(alg)) {
+                writeUnauthorized(request, response, "TOKEN_INVALID", "Unsupported JWT signing algorithm; HS256 required.");
                 return;
             }
             claims = jws.getPayload();
             String issuer = claims.getIssuer();
             if (StringUtils.hasText(issuer) && !"ecogrid-prosumer-service".equals(issuer)) {
                 writeUnauthorized(request, response, "TOKEN_INVALID", "Untrusted JWT issuer.");
+                return;
+            }
+            var audiences = claims.getAudience();
+            if (audiences != null && !audiences.isEmpty() && !audiences.contains("ecogrid-api")) {
+                writeUnauthorized(request, response, "TOKEN_INVALID", "Untrusted JWT audience.");
                 return;
             }
         } catch (ExpiredJwtException e) {

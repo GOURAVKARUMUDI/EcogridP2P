@@ -110,7 +110,7 @@ class AdminHealthControllerTest {
                 .claim("prosumerId", "1")
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 60_000))
-                .signWith(key)
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 }

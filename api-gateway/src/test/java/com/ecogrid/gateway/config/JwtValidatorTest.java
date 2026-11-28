@@ -72,7 +72,7 @@ class JwtValidatorTest {
                 .claim("prosumerId", prosumerId)
                 .issuedAt(new Date())
                 .expiration(expiry)
-                .signWith(key)
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 }

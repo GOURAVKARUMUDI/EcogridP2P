@@ -47,7 +47,7 @@ class GatewaySecurityComprehensiveTest {
                 .claim("prosumerId", prosumerId)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + validityMs))
-                .signWith(key)
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }
 
@@ -271,6 +271,84 @@ class GatewaySecurityComprehensiveTest {
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(exchange.getResponse().getBodyAsString().block()).contains("TOKEN_INVALID");
+    }
+
+    @Test
+    @DisplayName("Security boundary: Reject HS384 and HS512 tokens to enforce exact HS256 algorithm")
+    void testNonHs256Algorithms_returns401() {
+        String longSecret = "01234567890123456789012345678901234567890123456789012345678901234567"; // > 64 bytes
+        JwtValidator validator = new JwtValidator(longSecret);
+        JwtAuthenticationFilter localFilter = new JwtAuthenticationFilter(validator);
+        SecretKey key = Keys.hmacShaKeyFor(longSecret.getBytes(StandardCharsets.UTF_8));
+
+        for (var alg : java.util.List.of(Jwts.SIG.HS384, Jwts.SIG.HS512)) {
+            String nonHs256Token = Jwts.builder()
+                    .issuer(JwtValidator.EXPECTED_ISSUER)
+                    .audience().add(JwtValidator.EXPECTED_AUDIENCE).and()
+                    .subject("test@ecogrid.dev")
+                    .claim("role", "ADMIN")
+                    .claim("prosumerId", UUID.randomUUID().toString())
+                    .issuedAt(new Date())
+                    .expiration(new Date(System.currentTimeMillis() + 60_000))
+                    .signWith(key, alg)
+                    .compact();
+
+            MockServerHttpRequest request = MockServerHttpRequest.get("/api/prosumers")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + nonHs256Token)
+                    .build();
+            MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+            localFilter.filter(exchange, ex -> Mono.empty()).block();
+
+            assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(exchange.getResponse().getBodyAsString().block()).contains("TOKEN_INVALID");
+        }
+    }
+
+    @Test
+    @DisplayName("Security boundary: Reject JWT with untrusted audience claim and accept ecogrid-api")
+    void testAudienceValidation_enforcedStrictly() {
+        SecretKey key = Keys.hmacShaKeyFor(VALID_SECRET.getBytes(StandardCharsets.UTF_8));
+        String wrongAudToken = Jwts.builder()
+                .issuer(JwtValidator.EXPECTED_ISSUER)
+                .audience().add("some-other-audience").and()
+                .subject("test@ecogrid.dev")
+                .claim("role", "BUYER")
+                .claim("prosumerId", UUID.randomUUID().toString())
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+
+        MockServerHttpRequest badReq = MockServerHttpRequest.get("/api/prosumers")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + wrongAudToken)
+                .build();
+        MockServerWebExchange badExchange = MockServerWebExchange.from(badReq);
+        filter.filter(badExchange, ex -> Mono.empty()).block();
+        assertThat(badExchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(badExchange.getResponse().getBodyAsString().block()).contains("TOKEN_INVALID");
+
+        String validAudToken = Jwts.builder()
+                .issuer(JwtValidator.EXPECTED_ISSUER)
+                .audience().add(JwtValidator.EXPECTED_AUDIENCE).and()
+                .subject("test@ecogrid.dev")
+                .claim("role", "BUYER")
+                .claim("prosumerId", UUID.randomUUID().toString())
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+
+        MockServerHttpRequest okReq = MockServerHttpRequest.get("/api/prosumers")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validAudToken)
+                .build();
+        MockServerWebExchange okExchange = MockServerWebExchange.from(okReq);
+        AtomicBoolean passed = new AtomicBoolean(false);
+        filter.filter(okExchange, ex -> {
+            passed.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(passed.get()).isTrue();
     }
 
     @Test

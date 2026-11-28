@@ -20,8 +20,9 @@ import java.nio.charset.StandardCharsets;
  */
 public class JwtValidator {
 
-    public static final java.util.Set<String> ALLOWED_ALGORITHMS = java.util.Set.of("HS256", "HS384", "HS512");
+    public static final String EXPECTED_ALGORITHM = "HS256";
     public static final String EXPECTED_ISSUER = "ecogrid-prosumer-service";
+    public static final String EXPECTED_AUDIENCE = "ecogrid-api";
 
     private final SecretKey signingKey;
 
@@ -92,13 +93,17 @@ public class JwtValidator {
                     .parseSignedClaims(token);
 
             String alg = jws.getHeader().getAlgorithm();
-            if (alg == null || !ALLOWED_ALGORITHMS.contains(alg.toUpperCase(java.util.Locale.ROOT))) {
+            if (!EXPECTED_ALGORITHM.equalsIgnoreCase(alg)) {
                 return ValidationResult.fail("TOKEN_INVALID");
             }
 
             Claims claims = jws.getPayload();
             String issuer = claims.getIssuer();
             if (StringUtils.hasText(issuer) && !EXPECTED_ISSUER.equals(issuer)) {
+                return ValidationResult.fail("TOKEN_INVALID");
+            }
+            var audiences = claims.getAudience();
+            if (audiences != null && !audiences.isEmpty() && !audiences.contains(EXPECTED_AUDIENCE)) {
                 return ValidationResult.fail("TOKEN_INVALID");
             }
 
