@@ -48,6 +48,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "INVALID_STATE_TRANSITION", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(StaleRecommendationException.class)
+    public ResponseEntity<ErrorResponse> handleStaleRecommendation(StaleRecommendationException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "STALE_RECOMMENDATION", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Malformed or unreadable request body", request);
