@@ -21,8 +21,15 @@ function resolveDbName(sql: string): string {
 
 function pgScalar(sql: string): string {
   const dbName = resolveDbName(sql);
+  const escaped = sql.replace(/"/g, '\\"');
+  if (process.env.PG_DOCKER_CONTAINER) {
+    return execSync(
+      `docker exec ${process.env.PG_DOCKER_CONTAINER} psql -U ${process.env.DB_USERNAME || "ecogrid"} -d ${dbName} -t -A -c "${escaped}"`,
+      { encoding: "utf-8" }
+    ).trim();
+  }
   return execSync(
-    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${process.env.DB_PORT || "5432"} -U ${process.env.DB_USERNAME || "postgres"} -d ${dbName} -t -A -c "${sql.replace(/"/g, '\\"')}"`,
+    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${process.env.DB_PORT || "5432"} -U ${process.env.DB_USERNAME || "postgres"} -d ${dbName} -t -A -c "${escaped}"`,
     { encoding: "utf-8" }
   ).trim();
 }
@@ -233,14 +240,15 @@ test.describe.serial("EcoGrid P2P Full-Stack Browser E2E + PostgreSQL Verificati
 
   test.afterAll(async () => {
     if (!listingId) return;
-    const loginRes = await fetch("http://localhost:8080/api/auth/login", {
+    const apiBase = process.env.API_URL || process.env.FRONTEND_URL || "http://localhost:8080";
+    const loginRes = await fetch(`${apiBase}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: "admin@example.com", password: DEMO_PASSWORD }),
     });
     if (!loginRes.ok) return;
     const { token } = (await loginRes.json()) as { token: string };
-    await fetch(`http://localhost:8080/api/matching/listings/${listingId}`, {
+    await fetch(`${apiBase}/api/matching/listings/${listingId}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
     });

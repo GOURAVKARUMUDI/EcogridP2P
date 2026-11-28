@@ -35,6 +35,7 @@ import ProsumerProfilePage from "@/pages/prosumer/ProsumerProfilePage";
 
 // Buyer (BUYER only) — energy marketplace.
 import BuyerMarketplacePage from "@/pages/buyer/BuyerMarketplacePage";
+import BuyerOptimizerPage from "@/pages/buyer/BuyerOptimizerPage";
 import BuyerOrdersPage from "@/pages/buyer/BuyerOrdersPage";
 import BuyerTradesPage from "@/pages/buyer/BuyerTradesPage";
 import BuyerUsagePage from "@/pages/buyer/BuyerUsagePage";
@@ -91,6 +92,7 @@ export default function App() {
         <Route path="/prosumer/energy" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerEnergyPage /></ProtectedRoute>} />
         <Route path="/prosumer/telemetry" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerTelemetryPage /></ProtectedRoute>} />
         <Route path="/prosumer/sell" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerSellPage /></ProtectedRoute>} />
+        <Route path="/prosumer/optimizer" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><BuyerOptimizerPage /></ProtectedRoute>} />
         <Route path="/prosumer/listings" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerListingsPage /></ProtectedRoute>} />
         <Route path="/prosumer/trades" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerTradesPage /></ProtectedRoute>} />
         <Route path="/prosumer/settlements" element={<ProtectedRoute allowedRoles={["PROSUMER"]}><ProsumerSettlementsPage /></ProtectedRoute>} />
@@ -101,6 +103,7 @@ export default function App() {
         {/* BUYER — /buyer/* */}
         <Route path="/buyer" element={<Navigate to="/buyer/marketplace" replace />} />
         <Route path="/buyer/marketplace" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerMarketplacePage /></ProtectedRoute>} />
+        <Route path="/buyer/optimizer" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerOptimizerPage /></ProtectedRoute>} />
         <Route path="/buyer/orders" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerOrdersPage /></ProtectedRoute>} />
         <Route path="/buyer/trades" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerTradesPage /></ProtectedRoute>} />
         <Route path="/buyer/usage" element={<ProtectedRoute allowedRoles={["BUYER"]}><BuyerUsagePage /></ProtectedRoute>} />

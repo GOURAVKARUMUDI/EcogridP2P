@@ -4,7 +4,9 @@ import type { ApiErrorBody } from "@/types";
 // SINGLE point of contact with the backend: every request goes through the
 // API Gateway (never directly to a microservice), matching the platform's
 // security architecture — see docs/security.md and docs/architecture.md.
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
+const RAW_API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+// Undefined (local dev without .env) defaults to localhost:8080; empty string "" enables same-origin /api/** behind Nginx.
+const API_BASE_URL = RAW_API_BASE_URL === undefined ? "http://localhost:8080" : RAW_API_BASE_URL;
 
 export const api = axios.create({
   baseURL: API_BASE_URL,

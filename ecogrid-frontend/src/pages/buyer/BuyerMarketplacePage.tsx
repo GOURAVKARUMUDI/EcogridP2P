@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Search, ShoppingCart, Zap, IndianRupee, Gauge, Wallet, Radio } from "lucide-react";
+import { Search, ShoppingCart, Zap, IndianRupee, Gauge, Wallet, Radio, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { RoleShell } from "@/components/layout/RoleShell";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -120,10 +120,20 @@ export default function BuyerMarketplacePage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.2 }}
-        className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
+        className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-400"
       >
-        <Radio className="h-3.5 w-3.5" />
-        Grid status: Stable
+        <span className="flex items-center gap-2">
+          <Radio className="h-3.5 w-3.5" />
+          Grid status: Stable
+        </span>
+        <button
+          type="button"
+          onClick={() => navigate("/buyer/optimizer")}
+          className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700"
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Try Smart Energy Optimizer
+        </button>
       </motion.div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

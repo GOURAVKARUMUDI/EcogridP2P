@@ -124,6 +124,65 @@ export interface MatchPayload {
   maxPrice: number;
 }
 
+export type RecommendationStrategy = "LOWEST_COST" | "BEST_AVAILABILITY" | "BALANCED";
+
+export interface EnergyRecommendationRequest {
+  buyerId: string | number;
+  energyAmount: number;
+  maxPricePerUnit?: number;
+  maxTotalBudget?: number;
+  strategy: RecommendationStrategy;
+}
+
+export interface RecommendedAllocation {
+  listingId: string;
+  sellerId: string;
+  allocatedEnergy: number;
+  availableEnergyAtQuote: number;
+  pricePerUnit: number;
+  estimatedCost: number;
+  listingCreatedAt: string;
+  selectionScore: number;
+  reason: string;
+}
+
+export interface EnergyRecommendationResponse {
+  recommendationId: string;
+  generatedAt: string;
+  strategy: RecommendationStrategy;
+  requestedEnergy: number;
+  recommendedEnergy: number;
+  unfulfilledEnergy: number;
+  fulfillmentPercentage: number;
+  estimatedTotalCost: number;
+  weightedAveragePrice: number;
+  currency: string;
+  fullyFulfilled: boolean;
+  allocations: RecommendedAllocation[];
+  explanations: string[];
+  warnings: string[];
+}
+
+export interface ExecuteRecommendationItem {
+  listingId: string;
+  energyAmount: number;
+  expectedPricePerUnit: number;
+}
+
+export interface ExecuteRecommendationRequest {
+  buyerId: string | number;
+  maxTotalBudget?: number;
+  items: ExecuteRecommendationItem[];
+}
+
+export interface ExecuteRecommendationResponse {
+  executionCount: number;
+  totalMatchedEnergy: number;
+  totalEstimatedCost: number;
+  currency: string;
+  trades: Trade[];
+}
+
 export type SettlementStatus = "PENDING" | "PROCESSING" | "SETTLED" | "FAILED";
 
 export interface Settlement {

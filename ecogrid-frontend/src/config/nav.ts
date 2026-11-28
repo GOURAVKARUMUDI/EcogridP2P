@@ -26,6 +26,7 @@ import {
   AlertTriangle,
   MonitorCheck,
   Wallet,
+  Sparkles,
 } from "lucide-react";
 import type { Role } from "@/types";
 
@@ -56,6 +57,7 @@ export const PROSUMER_NAV: NavItem[] = [
   { to: "/prosumer/energy", label: "My Energy", icon: Zap },
   { to: "/prosumer/telemetry", label: "Telemetry", icon: RadioTower },
   { to: "/prosumer/sell", label: "Sell Energy", icon: Send },
+  { to: "/prosumer/optimizer", label: "Smart Optimizer", icon: Sparkles },
   { to: "/prosumer/listings", label: "My Listings", icon: ListChecks },
   { to: "/prosumer/trades", label: "My Trades", icon: Handshake },
   { to: "/prosumer/settlements", label: "Settlements", icon: ShieldCheck },
@@ -67,6 +69,7 @@ export const PROSUMER_NAV: NavItem[] = [
 /** Buyer — energy marketplace nav. */
 export const BUYER_NAV: NavItem[] = [
   { to: "/buyer/marketplace", label: "Marketplace", icon: Store },
+  { to: "/buyer/optimizer", label: "Smart Optimizer", icon: Sparkles },
   { to: "/buyer/orders", label: "My Orders", icon: ClipboardList },
   { to: "/buyer/trades", label: "Active Trades", icon: ShoppingCart },
   { to: "/buyer/usage", label: "Energy Usage", icon: Gauge },

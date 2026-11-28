@@ -1,5 +1,15 @@
 import { api } from "./api";
-import type { Listing, CreateListingPayload, Trade, MatchPayload, TradeStatus } from "@/types";
+import type {
+  Listing,
+  CreateListingPayload,
+  Trade,
+  MatchPayload,
+  TradeStatus,
+  EnergyRecommendationRequest,
+  EnergyRecommendationResponse,
+  ExecuteRecommendationRequest,
+  ExecuteRecommendationResponse,
+} from "@/types";
 
 export const matchingService = {
   /** PROSUMER (own sellerId) or ADMIN. */
@@ -62,6 +72,23 @@ export const matchingService = {
   /** A party to the trade, or ADMIN/OPERATOR. */
   async updateTradeStatus(id: string | number, tradeStatus: TradeStatus): Promise<Trade> {
     const { data } = await api.patch<Trade>(`/api/matching/trades/${id}/status`, { tradeStatus });
+    return data;
+  },
+
+  /** EcoGrid Smart Energy Optimizer: deterministic multi-seller recommendation. */
+  async recommendEnergy(payload: EnergyRecommendationRequest): Promise<EnergyRecommendationResponse> {
+    const { data } = await api.post<EnergyRecommendationResponse>("/api/matching/recommendations/energy", payload);
+    return data;
+  },
+
+  /** Atomically execute a recommended multi-seller allocation plan with idempotency protection. */
+  async executeRecommendation(
+    payload: ExecuteRecommendationRequest,
+    idempotencyKey: string = crypto.randomUUID(),
+  ): Promise<ExecuteRecommendationResponse> {
+    const { data } = await api.post<ExecuteRecommendationResponse>("/api/matching/recommendations/execute", payload, {
+      headers: { "Idempotency-Key": idempotencyKey },
+    });
     return data;
   },
 };

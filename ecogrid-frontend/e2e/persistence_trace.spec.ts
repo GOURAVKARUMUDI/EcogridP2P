@@ -8,8 +8,15 @@ const PASSWORD = "TestUser@123!";
 
 function pgScalar(port: number, sql: string): string {
   const dbName = process.env.PROSUMER_DB_NAME || process.env.DB_NAME || "ecogrid_p2p";
+  const escaped = sql.replace(/"/g, '\\"');
+  if (process.env.PG_DOCKER_CONTAINER) {
+    return execSync(
+      `docker exec ${process.env.PG_DOCKER_CONTAINER} psql -U ${process.env.DB_USERNAME || "ecogrid"} -d ${dbName} -t -A -c "${escaped}"`,
+      { encoding: "utf-8" }
+    ).trim();
+  }
   return execSync(
-    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${port} -U ${process.env.DB_USERNAME || "postgres"} -d ${dbName} -t -A -c "${sql.replace(/"/g, '\\"')}"`,
+    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${port} -U ${process.env.DB_USERNAME || "postgres"} -d ${dbName} -t -A -c "${escaped}"`,
     { encoding: "utf-8" }
   ).trim();
 }
@@ -30,7 +37,8 @@ test.describe("Live Persistence Trace & False-Success Prevention", () => {
     ]);
     await page.waitForURL(/\/login/, { timeout: 15_000 });
 
-    expect(regRes.url()).toBe("http://localhost:8080/api/auth/register");
+    const expectedApiBase = process.env.API_URL || (process.env.FRONTEND_URL && process.env.SAME_ORIGIN === "true" ? process.env.FRONTEND_URL : "http://localhost:8080");
+    expect(regRes.url()).toBe(`${expectedApiBase}/api/auth/register`);
     expect(regRes.request().method()).toBe("POST");
     expect(regRes.status()).toBe(201);
     const capturedBody = (await regRes.json()) as Record<string, unknown>;
