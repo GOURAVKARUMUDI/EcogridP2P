@@ -49,6 +49,15 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated())
+                .exceptionHandling(ex -> ex
+                        // No/invalid credentials -> 401 (not Spring's default 403); wrong role -> 403.
+                        .authenticationEntryPoint((request, response, e) -> {
+                            response.setStatus(401);
+                            response.setContentType("application/json");
+                            response.getWriter().write("{\"status\":401,\"error\":\"AUTH_HEADER_MISSING\","
+                                    + "\"message\":\"Missing or malformed Authorization header. Expected: Bearer <token>\","
+                                    + "\"path\":\"" + request.getRequestURI().replace("\"", "") + "\"}");
+                        }))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
