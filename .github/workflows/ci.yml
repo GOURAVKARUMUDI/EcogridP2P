@@ -5,10 +5,14 @@ on:
     branches: [main, master, develop, phase-2, phase-3, phase3_master_implementation, "feature/**"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend (Maven, 8 modules + Contracts + JaCoCo)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16-alpine
@@ -35,8 +39,17 @@ jobs:
           java-version: "17"
           cache: maven
       - name: Create schema and demo data
+        shell: bash
         run: |
-          for f in $(ls supabase/migrations/*.sql | sort); do
+          set -euo pipefail
+          shopt -s nullglob
+          LC_ALL=C
+          migrations=(supabase/migrations/*.sql)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            echo "ERROR: No migration files found in supabase/migrations/" >&2
+            exit 1
+          fi
+          for f in "${migrations[@]}"; do
             psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f "$f"
           done
           psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
@@ -70,6 +83,7 @@ jobs:
   frontend:
     name: Frontend (lint, unit tests, build, security audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: ecogrid-frontend
@@ -90,6 +104,7 @@ jobs:
   e2e:
     name: End-to-End (Live Microservices + Playwright Browser Tests)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [backend, frontend]
     services:
       postgres:
@@ -126,8 +141,17 @@ jobs:
           cache: npm
           cache-dependency-path: ecogrid-frontend/package-lock.json
       - name: Create schema and demo data
+        shell: bash
         run: |
-          for f in $(ls supabase/migrations/*.sql | sort); do
+          set -euo pipefail
+          shopt -s nullglob
+          LC_ALL=C
+          migrations=(supabase/migrations/*.sql)
+          if [ "${#migrations[@]}" -eq 0 ]; then
+            echo "ERROR: No migration files found in supabase/migrations/" >&2
+            exit 1
+          fi
+          for f in "${migrations[@]}"; do
             psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f "$f"
           done
           psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
@@ -138,22 +162,82 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Start backend stack and frontend dev server
+      - name: Start backend stack, wait for Eureka + Gateway readiness, and start frontend
+        shell: bash
         run: |
+          set -euo pipefail
           bash scripts/start_services.sh
+
+          echo "Waiting for all 5 services to register in Eureka..."
+          eureka_ready=false
+          for attempt in $(seq 1 30); do
+            apps="$(curl -sf -H "Accept: application/json" http://localhost:8761/eureka/apps \
+              | python3 -c "import sys,json; print(','.join(sorted(a['name'] for a in json.load(sys.stdin)['applications']['application'])))" 2>/dev/null || true)"
+            if [[ "$apps" == *"API-GATEWAY"* && "$apps" == *"PROSUMER-SERVICE"* && "$apps" == *"TELEMETRY-SERVICE"* && "$apps" == *"MATCHING-SERVICE"* && "$apps" == *"SETTLEMENT-SERVICE"* ]]; then
+              echo "Eureka registered all 5 services on attempt ${attempt}: ${apps}"
+              eureka_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$eureka_ready" != "true" ]; then
+            echo "ERROR: Timed out waiting for Eureka registration. Last seen: ${apps}" >&2
+            tail -n 40 logs/*.log || true
+            exit 1
+          fi
+
+          echo "Waiting for API Gateway LoadBalancer to route to PROSUMER-SERVICE..."
+          gateway_ready=false
+          for attempt in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/api/auth/login \
+              -H "Content-Type: application/json" \
+              -d '{"email":"prosumer@example.com","password":"Password@123"}' || true)"
+            if [ "$code" = "200" ]; then
+              echo "API Gateway routed to PROSUMER-SERVICE (HTTP 200) on attempt ${attempt}"
+              gateway_ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$gateway_ready" != "true" ]; then
+            echo "ERROR: API Gateway did not route to PROSUMER-SERVICE after 30 attempts (last HTTP ${code})." >&2
+            tail -n 40 logs/api-gateway.log logs/prosumer-service.log || true
+            exit 1
+          fi
+
           nohup npm --prefix ecogrid-frontend run dev -- --host 127.0.0.1 --port 5173 > /tmp/vite-ci.log 2>&1 &
-          for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:5173 >/dev/null; then break; fi
+          echo "$!" > /tmp/vite-ci.pid
+          frontend_ready=false
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5173 >/dev/null; then
+              echo "Frontend dev server ready on http://127.0.0.1:5173 (attempt ${attempt})"
+              frontend_ready=true
+              break
+            fi
             sleep 1
           done
+          if [ "$frontend_ready" != "true" ]; then
+            echo "ERROR: Frontend dev server failed to start within 30s." >&2
+            cat /tmp/vite-ci.log || true
+            exit 1
+          fi
       - name: Run live API E2E trading flow
         run: python3 scripts/e2e_trading_flow.py
       - name: Run Playwright browser E2E suite
         working-directory: ecogrid-frontend
         run: npx playwright test
-      - name: Stop backend services
+      - name: Print service diagnostics on failure
+        if: failure()
+        run: |
+          tail -n 50 logs/*.log /tmp/vite-ci.log || true
+      - name: Stop backend services and frontend dev server
         if: always()
-        run: bash scripts/stop_services.sh
+        run: |
+          if [ -f /tmp/vite-ci.pid ]; then
+            kill "$(cat /tmp/vite-ci.pid)" 2>/dev/null || true
+            rm -f /tmp/vite-ci.pid
+          fi
+          bash scripts/stop_services.sh
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4
