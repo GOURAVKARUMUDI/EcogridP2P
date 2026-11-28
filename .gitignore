@@ -52,3 +52,11 @@ docker/pgdata/
 .service_pids
 logs/
 *.tsbuildinfo
+
+# Terraform local state, plans and provider cache (may contain sensitive infrastructure data)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+terraform.tfvars

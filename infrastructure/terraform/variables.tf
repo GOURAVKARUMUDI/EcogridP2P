@@ -94,3 +94,27 @@ variable "git_branch" {
   type        = string
   default     = "phase3_master_implementation"
 }
+
+variable "compose_version" {
+  description = "Pinned Docker Compose v2 CLI plugin release installed on the host"
+  type        = string
+  default     = "v5.8.1"
+}
+
+variable "buildx_version" {
+  description = "Pinned Docker Buildx plugin release (BuildKit is required by the service Dockerfiles)"
+  type        = string
+  default     = "v0.39.1"
+}
+
+variable "budget_alert_email" {
+  description = "Email address for AWS Budgets alerts. Empty disables the budget resource."
+  type        = string
+  default     = ""
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly cost budget (USD). Alerts at 50%/80% actual and 100% forecast. Notification only; not a hard spending cap."
+  type        = number
+  default     = 30
+}

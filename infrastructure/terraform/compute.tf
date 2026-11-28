@@ -41,8 +41,10 @@ resource "aws_instance" "ecogrid_host" {
   }
 
   user_data = templatefile("${path.module}/user_data.sh.tpl", {
-    git_repo_url = var.git_repo_url
-    git_branch   = var.git_branch
+    git_repo_url    = var.git_repo_url
+    git_branch      = var.git_branch
+    compose_version = var.compose_version
+    buildx_version  = var.buildx_version
   })
 
   tags = {

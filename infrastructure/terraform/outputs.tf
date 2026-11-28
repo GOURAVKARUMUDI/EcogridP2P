@@ -18,9 +18,24 @@ output "public_ip" {
   value       = var.enable_eip ? aws_eip.ecogrid_host[0].public_ip : aws_instance.ecogrid_host.public_ip
 }
 
+locals {
+  public_ip       = var.enable_eip ? aws_eip.ecogrid_host[0].public_ip : aws_instance.ecogrid_host.public_ip
+  public_hostname = "${replace(local.public_ip, ".", "-")}.sslip.io"
+}
+
 output "application_http_url" {
-  description = "Public HTTP URL (configure DNS + TLS for HTTPS)"
-  value       = "http://${var.enable_eip ? aws_eip.ecogrid_host[0].public_ip : aws_instance.ecogrid_host.public_ip}"
+  description = "Public HTTP URL (redirects to HTTPS once the certificate is issued)"
+  value       = "http://${local.public_ip}"
+}
+
+output "public_hostname" {
+  description = "Free wildcard-DNS hostname (sslip.io) used for the Let's Encrypt certificate"
+  value       = local.public_hostname
+}
+
+output "application_https_url" {
+  description = "Public HTTPS URL of the EcoGrid application"
+  value       = "https://${local.public_hostname}"
 }
 
 output "ssm_connect_command" {

@@ -6,7 +6,7 @@ provider "aws" {
       Project     = var.project_name
       Environment = var.environment
       ManagedBy   = "Terraform"
-      Phase       = "Phase-3-Final-Review"
+      Phase       = "Phase3"
     }
   }
 }
