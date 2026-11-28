@@ -10,14 +10,17 @@ import { useAuth } from "@/context/AuthContext";
 import { prosumerService } from "@/services/prosumer";
 import { formatDateTime } from "@/utils/format";
 import type { NormalizedApiError } from "@/services/api";
+import type { Prosumer } from "@/types";
 
 export default function BuyerProfilePage() {
   const { prosumer } = useAuth();
-  const [profile, setProfile] = useState(prosumer!);
-  const [name, setName] = useState(profile.name);
-  const [gridNodeId, setGridNodeId] = useState(profile.gridNodeId);
+  const [profile, setProfile] = useState<Prosumer | null>(prosumer);
+  const [name, setName] = useState(profile?.name ?? "");
+  const [gridNodeId, setGridNodeId] = useState(profile?.gridNodeId ?? "");
   const [errors, setErrors] = useState<{ name?: string; gridNodeId?: string; form?: string }>({});
   const [saving, setSaving] = useState(false);
+
+  if (!profile) return null;
 
   function validate(): boolean {
     const next: typeof errors = {};
@@ -29,7 +32,7 @@ export default function BuyerProfilePage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
+    if (!profile || !validate()) return;
     setSaving(true);
     try {
       const updated = await prosumerService.update(profile.prosumerId, { name: name.trim(), gridNodeId: gridNodeId.trim() });

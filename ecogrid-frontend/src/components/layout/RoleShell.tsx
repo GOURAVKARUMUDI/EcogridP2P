@@ -84,9 +84,14 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
   const [menuOpen, setMenuOpen] = useState(false);
   const { theme: colorMode, toggleTheme } = useTheme();
 
-  function handleLogout() {
+  function handleLogout(e?: React.MouseEvent) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    setMenuOpen(false);
     logout();
-    navigate("/login");
+    navigate("/login", { replace: true });
   }
 
   return (
@@ -135,7 +140,20 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
           ))}
         </nav>
 
-        <div className={cn("border-t p-4", theme.dark ? "border-graphite-800" : "border-graphite-200 dark:border-graphite-800")}>
+        <div className={cn("border-t p-3 space-y-2", theme.dark ? "border-graphite-800" : "border-graphite-200 dark:border-graphite-800")}>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+            )}
+            title="Log out of EcoGrid"
+            aria-label="Log out"
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span className="truncate">Log out</span>
+          </button>
           <div className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium", theme.badgeClass)}>
             <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-current" />
             {theme.tagline}
@@ -146,7 +164,7 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header
           className={cn(
-            "flex h-16 items-center justify-between border-b px-4 backdrop-blur-sm sm:px-6",
+            "relative z-30 flex h-16 items-center justify-between border-b px-4 backdrop-blur-sm sm:px-6",
             theme.dark ? "border-graphite-800 bg-graphite-900/80" : "border-graphite-200 bg-white/80 dark:border-graphite-800 dark:bg-graphite-900/80"
           )}
         >
@@ -167,11 +185,13 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
 
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 className={cn(
                   "flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2.5",
                   theme.dark ? "hover:bg-graphite-800" : "hover:bg-graphite-100 dark:hover:bg-graphite-800"
                 )}
+                aria-label="User menu"
               >
                 <div className={cn("flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white", theme.brandBgClass)}>
                   {prosumer ? initials(prosumer.name) : <User className="h-3.5 w-3.5" />}
@@ -194,11 +214,13 @@ export function RoleShell({ title, children }: { title: string; children: ReactN
                       </p>
                     </div>
                     <button
+                      type="button"
                       onClick={handleLogout}
                       className="mt-1 flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                      aria-label="Log out"
                     >
                       <LogOut className="h-4 w-4" />
-                      Sign out
+                      Log out
                     </button>
                   </div>
                 </>

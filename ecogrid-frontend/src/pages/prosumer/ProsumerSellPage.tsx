@@ -19,7 +19,7 @@ import type { NormalizedApiError } from "@/services/api";
 
 export default function ProsumerSellPage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
   const latestQuery = useApiQuery(() => telemetryService.latest(prosumerId), [prosumerId]);
   const listingsQuery = useApiQuery(() => matchingService.listings(), []);

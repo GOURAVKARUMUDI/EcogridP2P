@@ -61,6 +61,13 @@
       <artifactId>jackson-databind</artifactId>
     </dependency>
 
+    <!-- Springdoc OpenAPI for Reactive Gateway -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+      <version>${springdoc.version}</version>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>

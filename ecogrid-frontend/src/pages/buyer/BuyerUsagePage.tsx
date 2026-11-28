@@ -14,7 +14,7 @@ import { formatEnergy, formatDateTime } from "@/utils/format";
 
 export default function BuyerUsagePage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
   const historyQuery = useApiQuery(() => telemetryService.history(prosumerId, 0, 50), [prosumerId]);
   const latestQuery = useApiQuery(() => telemetryService.latest(prosumerId), [prosumerId]);

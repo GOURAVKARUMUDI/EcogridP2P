@@ -104,7 +104,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         if (PUBLIC_PATHS.stream().anyMatch(path::equalsIgnoreCase)) {
             return true;
         }
-        return path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || path.equals("/swagger-ui.html");
+        return path.startsWith("/swagger-ui") || path.startsWith("/v3/api-docs") || path.equals("/swagger-ui.html")
+                || path.startsWith("/webjars") || path.contains("/v3/api-docs");
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String errorCode, String message) {

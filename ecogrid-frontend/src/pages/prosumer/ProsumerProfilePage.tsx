@@ -26,12 +26,14 @@ function ReadOnlyRow({ label, value, icon: Icon }: { label: string; value: React
 
 export default function ProsumerProfilePage() {
   const { prosumer } = useAuth();
-  const [profile, setProfile] = useState<Prosumer>(prosumer!);
+  const [profile, setProfile] = useState<Prosumer | null>(prosumer);
 
-  const [name, setName] = useState(profile.name);
-  const [gridNodeId, setGridNodeId] = useState(profile.gridNodeId);
+  const [name, setName] = useState(profile?.name ?? "");
+  const [gridNodeId, setGridNodeId] = useState(profile?.gridNodeId ?? "");
   const [errors, setErrors] = useState<{ name?: string; gridNodeId?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+
+  if (!profile) return null;
 
   function validate(): boolean {
     const next: typeof errors = {};
@@ -43,7 +45,7 @@ export default function ProsumerProfilePage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!validate()) return;
+    if (!profile || !validate()) return;
     setSubmitting(true);
     try {
       const updated = await prosumerService.update(profile.prosumerId, { name: name.trim(), gridNodeId: gridNodeId.trim() });

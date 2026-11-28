@@ -24,7 +24,7 @@ function ProfileRow({ label, value, icon: Icon }: { label: string; value: React.
 
 export default function ProsumerGridNodePage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
   const latestQuery = useApiQuery(() => telemetryService.latest(prosumerId), [prosumerId]);
   const latest = latestQuery.data;

@@ -22,7 +22,7 @@ const POLL_INTERVAL_MS = 20000;
 
 export default function ProsumerTelemetryPage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
   const historyQuery = useApiQuery(() => telemetryService.history(prosumerId, 0, 50), [prosumerId]);
   const latestQuery = useApiQuery(() => telemetryService.latest(prosumerId), [prosumerId]);

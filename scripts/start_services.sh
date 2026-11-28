@@ -34,6 +34,7 @@ fi
 echo "--> Starting eureka-server (8761)..."
 nohup java -jar eureka-server/target/eureka-server-1.0.0.jar > logs/eureka-server.log 2>&1 &
 EUREKA_PID=$!
+disown
 echo "$EUREKA_PID" >> "$PID_FILE"
 echo "    eureka-server started with PID $EUREKA_PID"
 
@@ -55,6 +56,7 @@ for S_SPEC in "${SERVICES[@]}"; do
     echo "--> Starting ${NAME} (${PORT})..."
     nohup java -jar "${NAME}/target/${NAME}-1.0.0.jar" > "logs/${NAME}.log" 2>&1 &
     PID=$!
+    disown
     echo "$PID" >> "$PID_FILE"
     echo "    ${NAME} started with PID $PID"
 done
@@ -72,4 +74,3 @@ echo "   - Telemetry Service:  http://localhost:8082"
 echo "   - Matching Service:   http://localhost:8083"
 echo "   - Settlement Service: http://localhost:8084"
 echo "=========================================================="
-

@@ -84,3 +84,47 @@
   - `docs/REVIEW2_DEMONSTRATION_GUIDE.md`: Step-by-step evaluator demonstration guide with exact curl commands and JSON responses.
   - `docs/REVIEW2_API_REFERENCE.md`: Complete API endpoint specification.
   - `docs/REVIEW2_DEPLOYMENT_GUIDE.md`: Multi-service deployment and container orchestration guide.
+
+### Defect Fix — Role Logout & UI Stacking Context Resolution
+- **Symptoms:**
+  - Logout was non-functional across all 4 user roles (`ADMIN`, `OPERATOR`, `PROSUMER`, `BUYER`).
+  - Clicks on the header user dropdown menu were swallowed without triggering logout.
+  - No logout option was provided in the primary sidebar navigation.
+- **Root Cause Analysis:**
+  1. **CSS Stacking Context Collision:** In `RoleShell.tsx`, `<header>` lacked `z-30 relative`, while the adjacent `<main>` container had `relative flex-1`. Under CSS paint order rules, positioned elements inside `<main>` painted on top of the hanging dropdown, causing the main view's card wrappers to intercept all pointer events directed at the dropdown button.
+  2. **Uncaught Null Dereference During State Mutation:** In multiple role pages (`ProsumerDashboardPage`, `ProsumerEnergyPage`, `ProsumerSellPage`, `ProsumerTradesPage`, `ProsumerGridNodePage`, `ProsumerListingsPage`, `ProsumerTelemetryPage`, `BuyerMarketplacePage`, `BuyerUsagePage`), `const prosumerId = prosumer!.prosumerId` was accessed unsafely. When `logout()` set `prosumer` to `null`, re-rendering pages before unmount triggered an uncaught `TypeError: Cannot read properties of null`, aborting the navigation transaction.
+  3. **Sidebar UI Navigation Gap:** The left navigation sidebar lacked an explicit logout action.
+- **Remediation:**
+  - Added `relative z-30` to `<header>` in [RoleShell.tsx](file:///Users/gouravkarumudi/Documents/Documents%20-%20Gourav’s%20MacBook%20Air/UNI/3-1/ecogrid-p2p/ecogrid-frontend/src/components/layout/RoleShell.tsx) ensuring the header and its dropdown menu always stack above `<main>`.
+  - Added a dedicated, permanent "Log out" button to the sidebar navigation across all roles.
+  - Updated `handleLogout` to safely cancel click event propagation, dismiss menus, clear credentials, and perform `{ replace: true }` navigation to `/login`.
+  - Updated `AuthContext.logout()` to immediately evict `PROSUMER_KEY` from `localStorage`.
+  - Replaced all 11 unsafely forced `prosumer!.prosumerId` accesses across all Prosumer and Buyer pages with null-coalesced fallback `prosumer?.prosumerId ?? 0`.
+- **Verification:**
+  - Automated Playwright browser test executed across all four roles (`ADMIN`, `PROSUMER`, `BUYER`, `OPERATOR`). Both Header Dropdown Logout and Sidebar Logout verified 100% functional, asserting complete token/storage cleanup and immediate transition to `/login`.
+  - Full frontend test suite (14/14 tests) and TypeScript typecheck pass with zero errors and zero warnings.
+
+### Feature Enhancement — Swagger UI JWT Authentication & Role Authorizer Integration
+- **Context & Requirement:**
+  - When testing APIs in Swagger UI, only unauthenticated endpoints (such as `/api/auth/login`) were testable because OpenAPI lacked a configured security scheme.
+  - The top-right **"Authorize 🔓"** button was completely absent in Swagger UI, preventing testers from entering Bearer tokens.
+  - Calling downstream microservices directly from Swagger UI resulted in 403 Forbidden because they relied on API Gateway header injection rather than parsing `Authorization: Bearer <token>`.
+- **Architectural Implementation:**
+  1. **OpenAPI 3.0 Security Configurations (`OpenApiConfig.java`):**
+     - Created `OpenApiConfig.java` in `prosumer-service`, `telemetry-service`, `matching-service`, `settlement-service`, and `api-gateway`.
+     - Configured global `SecurityScheme` (`type: HTTP`, `scheme: bearer`, `bearerFormat: JWT`) and `SecurityRequirement("Bearer Authentication")`.
+     - Enabled the green **"Authorize 🔓"** button and operation lock icons across all Swagger UI instances.
+     - Marked `/api/auth/register` and `/api/auth/login` as `@SecurityRequirements` (public authentication).
+  2. **Direct Service-Level JWT Authorizers (`JwtAuthorizationFilter.java`):**
+     - Implemented `JwtAuthorizationFilter` in `telemetry-service`, `matching-service`, and `settlement-service`.
+     - Intercepts direct Swagger UI requests carrying `Authorization: Bearer <token>`.
+     - Validates the token using the shared HMAC secret and extracts `role`, `prosumerId`, and `email`.
+     - Injects claims into the request wrapper so existing `AccessGuard` policies evaluate caller permissions accurately when tested directly in Swagger UI.
+  3. **Gateway-Level Swagger Aggregation:**
+     - Added `springdoc-openapi-starter-webflux-ui` in `api-gateway`.
+     - Configured Gateway routes and whitelist exemptions for `/v3/api-docs/**` and `/swagger-ui/**`.
+     - Unified Swagger UI at `http://localhost:8080/swagger-ui.html` provides a top-level dropdown allowing testers to inspect and authorize against any of the 4 microservices.
+- **Verification:**
+  - Executed automated Python test suite `scratch/test_swagger_auth.py` verifying all 9 OpenAPI endpoints report `Bearer Authentication` in security schemes.
+  - Verified token minting via authentication (`/api/auth/login`), unauthenticated rejection (HTTP 401/403), authorized acceptance via Bearer header (HTTP 200/201), and role-based authorizer enforcement (PROSUMER denied ADMIN endpoints; ADMIN permitted).
+  - All 16 E2E acceptance steps passed successfully.

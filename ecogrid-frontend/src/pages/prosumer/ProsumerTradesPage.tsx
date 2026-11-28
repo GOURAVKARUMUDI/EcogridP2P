@@ -43,7 +43,7 @@ function DetailStat({ label, value, icon: Icon }: { label: string; value: string
 
 export default function ProsumerTradesPage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 

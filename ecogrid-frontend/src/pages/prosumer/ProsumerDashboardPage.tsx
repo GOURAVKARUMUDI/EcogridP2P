@@ -20,7 +20,7 @@ import { formatCurrency, formatEnergy, formatTime } from "@/utils/format";
 
 export default function ProsumerDashboardPage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
   const telemetryQuery = useApiQuery(() => telemetryService.history(prosumerId, 0, 20), [prosumerId]);
   const listingsQuery = useApiQuery(() => matchingService.listings(), []);

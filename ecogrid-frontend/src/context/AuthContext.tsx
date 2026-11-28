@@ -64,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     setStoredToken(null);
+    localStorage.removeItem(PROSUMER_KEY);
     setToken(null);
     setProsumer(null);
   }

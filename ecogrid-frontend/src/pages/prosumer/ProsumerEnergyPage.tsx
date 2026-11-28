@@ -14,7 +14,7 @@ import { formatCurrency, formatEnergy } from "@/utils/format";
 
 export default function ProsumerEnergyPage() {
   const { prosumer } = useAuth();
-  const prosumerId = prosumer!.prosumerId;
+  const prosumerId = prosumer?.prosumerId ?? 0;
 
   const historyQuery = useApiQuery(() => telemetryService.history(prosumerId, 0, 50), [prosumerId]);
   const tradesQuery = useApiQuery(() => matchingService.trades({ mine: true }), []);
