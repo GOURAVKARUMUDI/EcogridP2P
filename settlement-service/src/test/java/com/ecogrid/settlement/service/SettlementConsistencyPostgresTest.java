@@ -64,6 +64,9 @@ class SettlementConsistencyPostgresTest {
     private WalletService walletService;
 
     @Autowired
+    private SettlementOutboxProcessor outboxProcessor;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @MockBean
@@ -237,5 +240,155 @@ class SettlementConsistencyPostgresTest {
                 "SELECT count(*) FROM wallet_transactions WHERE trade_id = ?", Integer.class, TRADE_ID)).isEqualTo(2);
         // Losing threads must NEVER revert the SETTLING lock!
         verify(matchingServiceClient, never()).revertTradeSettling(any(), any());
+    }
+
+    @Test
+    @DisplayName("Concurrency: 5 simultaneous wallet debits across distinct trades never allow negative balance")
+    void concurrentWalletDebits_acrossDistinctTrades_enforceBalanceAndLedgerConsistency() throws Exception {
+        // Buyer has 50.00 INR; each of 5 concurrent trades costs 20.00 INR -> at most 2 can succeed!
+        walletService.deposit(BUYER_ID, new BigDecimal("50.00"));
+
+        java.util.List<UUID> tradeIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            UUID tid = UUID.fromString("88888888-8888-4888-8888-88888888889" + i);
+            tradeIds.add(tid);
+            jdbcTemplate.update(
+                    "INSERT INTO trades (trade_id, seller_id, buyer_id, energy_amount, clearing_price, trade_status) VALUES (?, ?, ?, ?, ?, ?)",
+                    tid, DB_SELLER_ID, DB_BUYER_ID, new BigDecimal("5.000"), new BigDecimal("4.00"), "TRANSFER");
+            when(matchingServiceClient.getTrade(tid)).thenReturn(new TradeDetails(
+                    tid, LISTING_ID, SELLER_ID, BUYER_ID,
+                    new BigDecimal("5.000"), new BigDecimal("4.00"), "TRANSFER", Instant.now(), Instant.now()));
+        }
+
+        try {
+            var latch = new java.util.concurrent.CountDownLatch(1);
+            var executor = java.util.concurrent.Executors.newFixedThreadPool(5);
+            var settledCount = new java.util.concurrent.atomic.AtomicInteger(0);
+            var insufficientCount = new java.util.concurrent.atomic.AtomicInteger(0);
+            var unexpected = new java.util.concurrent.CopyOnWriteArrayList<Throwable>();
+
+            java.util.List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+            for (UUID tid : tradeIds) {
+                futures.add(executor.submit(() -> {
+                    try {
+                        latch.await();
+                        SettlementRequest req = new SettlementRequest();
+                        req.setTradeId(tid);
+                        SettlementResponse res = settlementService.settle(req, "BUYER", BUYER_ID);
+                        if (res.getSettlementStatus() == SettlementStatus.SETTLED) {
+                            settledCount.incrementAndGet();
+                        }
+                    } catch (com.ecogrid.settlement.exception.InsufficientBalanceException ex) {
+                        insufficientCount.incrementAndGet();
+                    } catch (Throwable t) {
+                        unexpected.add(t);
+                    }
+                }));
+            }
+            latch.countDown();
+            for (var f : futures) {
+                f.get(15, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            executor.shutdownNow();
+
+            assertThat(unexpected).isEmpty();
+            assertThat(settledCount.get()).isEqualTo(2);
+            assertThat(insufficientCount.get()).isEqualTo(3);
+            assertThat(walletService.getOrCreate(BUYER_ID).balance()).isEqualByComparingTo("10.00");
+            assertThat(walletService.getOrCreate(SELLER_ID).balance()).isEqualByComparingTo("40.00");
+        } finally {
+            for (UUID tid : tradeIds) {
+                jdbcTemplate.update("DELETE FROM settlement_outbox WHERE trade_id = ?", tid);
+                jdbcTemplate.update("DELETE FROM wallet_transactions WHERE trade_id = ?", tid);
+                jdbcTemplate.update("DELETE FROM settlements WHERE trade_id = ?", tid);
+                jdbcTemplate.update("DELETE FROM trades WHERE trade_id = ?", tid);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Rollback: Insufficient balance leaves zero settlement, outbox, or debit rows and releases lock")
+    void insufficientBalance_rollsBackEntireTransactionAndReleasesLock() {
+        walletService.deposit(BUYER_ID, new BigDecimal("19.99")); // 0.01 short of 20.00
+
+        SettlementRequest req = new SettlementRequest();
+        req.setTradeId(TRADE_ID);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> settlementService.settle(req, "BUYER", BUYER_ID))
+                .isInstanceOf(com.ecogrid.settlement.exception.InsufficientBalanceException.class);
+
+        assertThat(walletService.getOrCreate(BUYER_ID).balance()).isEqualByComparingTo("19.99");
+        assertThat(walletService.getOrCreate(SELLER_ID).balance()).isEqualByComparingTo("0.00");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM settlements WHERE trade_id = ?", Integer.class, TRADE_ID)).isEqualTo(0);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM settlement_outbox WHERE trade_id = ?", Integer.class, TRADE_ID)).isEqualTo(0);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM wallet_transactions WHERE trade_id = ?", Integer.class, TRADE_ID)).isEqualTo(0);
+        verify(matchingServiceClient).revertTradeSettling(TRADE_ID, "TRANSFER");
+    }
+
+    @Test
+    @DisplayName("Restart recovery & duplicate outbox delivery: poller heals PENDING row once and duplicate delivery is a no-op")
+    void restartRecoveryAndDuplicateOutboxDelivery_areIdempotent() {
+        walletService.deposit(BUYER_ID, new BigDecimal("50.00"));
+
+        // Simulate network timeout immediately after local financial commit
+        doThrow(new MatchingServiceUnavailableException(new RuntimeException("read timed out")))
+                .doNothing()
+                .when(matchingServiceClient).markTradeSettled(TRADE_ID);
+
+        SettlementRequest req = new SettlementRequest();
+        req.setTradeId(TRADE_ID);
+        SettlementResponse pendingRes = settlementService.settle(req, "BUYER", BUYER_ID);
+        assertThat(pendingRes.getSettlementStatus()).isEqualTo(SettlementStatus.PROCESSING);
+
+        // Simulate time advancing past backoff (or service restart reading due outbox rows from PostgreSQL)
+        jdbcTemplate.update(
+                "UPDATE settlement_outbox SET next_retry_at = now() - interval '5 seconds' WHERE trade_id = ?",
+                TRADE_ID);
+
+        outboxProcessor.pollAndDeliverPending();
+
+        SettlementResponse afterPoll = settlementService.findInternalByTradeId(TRADE_ID);
+        assertThat(afterPoll.getSettlementStatus()).isEqualTo(SettlementStatus.SETTLED);
+        assertThat(outboxRepository.findByTradeId(TRADE_ID).orElseThrow().getStatus())
+                .isEqualTo(SettlementOutboxStatus.DELIVERED);
+
+        // Duplicate delivery attempt on already-DELIVERED outbox row MUST be an idempotent no-op
+        reset(matchingServiceClient);
+        outboxProcessor.deliverBySettlementId(pendingRes.getSettlementId());
+        verify(matchingServiceClient, never()).markTradeSettled(any());
+        assertThat(walletService.getOrCreate(BUYER_ID).balance()).isEqualByComparingTo("30.00");
+        assertThat(walletService.getOrCreate(SELLER_ID).balance()).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    @DisplayName("Precision & rounding: HALF_UP financial rounding and reversed lock ordering (buyerId < sellerId)")
+    void numericPrecisionAndReversedLockOrder_computeExactHalfUpAmounts() {
+        // Use BUYER_ID < SELLER_ID ordering by swapping roles in TradeDetails
+        when(matchingServiceClient.getTrade(TRADE_ID)).thenReturn(new TradeDetails(
+                TRADE_ID, LISTING_ID, BUYER_ID, SELLER_ID,
+                new BigDecimal("0.333"), new BigDecimal("1.005"), "TRANSFER", Instant.now(), Instant.now()));
+        // 0.333 * 1.005 = 0.334665 -> 0.33 HALF_UP; deposit 10.005 -> 10.01 HALF_UP
+        walletService.deposit(SELLER_ID, new BigDecimal("10.005"));
+        assertThat(walletService.getOrCreate(SELLER_ID).balance()).isEqualByComparingTo("10.01");
+
+        SettlementRequest req = new SettlementRequest();
+        req.setTradeId(TRADE_ID);
+        SettlementResponse settled = settlementService.settle(req, "BUYER", SELLER_ID);
+
+        assertThat(settled.getTransferAmount()).isEqualByComparingTo("0.33");
+        assertThat(walletService.getOrCreate(SELLER_ID).balance()).isEqualByComparingTo("9.68");
+        assertThat(walletService.getOrCreate(BUYER_ID).balance()).isEqualByComparingTo("0.33");
+        assertThat(walletService.transactions(SELLER_ID, org.springframework.data.domain.PageRequest.of(0, 10))
+                .getTotalElements()).isEqualTo(2);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> walletService.deposit(BUYER_ID, BigDecimal.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> walletService.deposit(BUYER_ID, new BigDecimal("-5.00")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

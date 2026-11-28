@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -30,6 +31,7 @@ import java.util.UUID;
 
 @WebMvcTest(controllers = SettlementController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@TestPropertySource(properties = "ecogrid.internal.token=test-internal-secret")
 class SettlementControllerTest {
 
     private static final UUID SETTLEMENT_55_ID = UUID.fromString("55555555-5555-5555-5555-555555555555");
@@ -150,6 +152,55 @@ class SettlementControllerTest {
     @Test
     void retry_returns403_forBuyer() throws Exception {
         mockMvc.perform(patch("/api/settlement/" + SETTLEMENT_55_ID + "/retry").header("X-Auth-Role", "BUYER"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void findByIdFindByTradeIdAndVerify_delegateToService() throws Exception {
+        SettlementResponse resp = new SettlementResponse(
+                SETTLEMENT_55_ID, TRADE_101_ID, new BigDecimal("30.00"), SettlementStatus.SETTLED, "hash", Instant.now());
+        when(settlementService.findById(SETTLEMENT_55_ID, "BUYER", USER_1_ID)).thenReturn(resp);
+        when(settlementService.findByTradeId(TRADE_101_ID, "BUYER", USER_1_ID)).thenReturn(resp);
+        when(settlementService.verify(SETTLEMENT_55_ID, "BUYER", USER_1_ID))
+                .thenReturn(new com.ecogrid.settlement.dto.VerifyResponse(SETTLEMENT_55_ID, true, "hash", "hash"));
+
+        mockMvc.perform(get("/api/settlement/" + SETTLEMENT_55_ID)
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", USER_1_ID.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.settlementId").value(SETTLEMENT_55_ID.toString()));
+
+        mockMvc.perform(get("/api/settlement/trade/" + TRADE_101_ID)
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", USER_1_ID.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tradeId").value(TRADE_101_ID.toString()));
+
+        mockMvc.perform(get("/api/settlement/" + SETTLEMENT_55_ID + "/verify")
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", USER_1_ID.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true));
+    }
+
+    @Test
+    void internalStatusByTradeId_requiresExactInternalToken() throws Exception {
+        SettlementResponse resp = new SettlementResponse(
+                SETTLEMENT_55_ID, TRADE_101_ID, new BigDecimal("30.00"), SettlementStatus.PROCESSING, "hash", Instant.now());
+        when(settlementService.findInternalByTradeId(TRADE_101_ID)).thenReturn(resp);
+
+        mockMvc.perform(get("/api/settlement/internal/trade/" + TRADE_101_ID + "/status")
+                        .header("X-Internal-Token", "test-internal-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.settlementStatus").value("PROCESSING"));
+
+        mockMvc.perform(get("/api/settlement/internal/trade/" + TRADE_101_ID + "/status"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+
+        mockMvc.perform(get("/api/settlement/internal/trade/" + TRADE_101_ID + "/status")
+                        .header("X-Internal-Token", "wrong-secret"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
     }
