@@ -1,0 +1,12 @@
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+project_name        = "ecogrid-p2p"
+location            = "centralindia"
+dns_label           = "ecogrid-p2p-demo"
+vm_size             = "Standard_B2ms"
+os_disk_size_gb     = 32
+data_disk_size_gb   = 32
+admin_username      = "azureuser"
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+allowed_ssh_cidr    = "203.0.113.10/32"
+git_repo_url        = "https://github.com/GOURAVKARUMUDI/EcogridP2P.git"
+git_branch          = "phase3_master_implementation"

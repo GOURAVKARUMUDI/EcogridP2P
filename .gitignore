@@ -60,3 +60,11 @@ logs/
 *.tfplan
 crash.log
 terraform.tfvars
+
+# Terraform state & sensitive vars (never commit)
+infrastructure/terraform/.terraform/
+infrastructure/terraform/*.tfstate
+infrastructure/terraform/*.tfstate.*
+infrastructure/terraform/terraform.tfvars
+infrastructure/terraform/tfplan
+docker/nginx/prod-https.conf
