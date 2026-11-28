@@ -1,0 +1,279 @@
+# EcoGrid P2P — Production Single-Host Docker Compose Configuration
+# - Only the reverse-proxy service exposes public ports (80/443).
+# - PostgreSQL, Config Server, Eureka, and all microservices stay strictly on the
+#   internal Docker bridge network (ecogrid-internal).
+# - Same-origin routing: frontend SPA at / and API Gateway at /api/**.
+# - Production secret guard active via SPRING_PROFILES_ACTIVE=docker,cloud.
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecogrid-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-ecogrid}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-ecogrid}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecogrid-internal
+
+  config-server:
+    build:
+      context: .
+      dockerfile: config-server/Dockerfile
+    container_name: ecogrid-config-server
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+      SPRING_PROFILES_ACTIVE: native,prod
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME:-config-client}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?CONFIG_SERVER_PASSWORD must be set in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8888/actuator/health || wget -qO- http://localhost:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    container_name: ecogrid-eureka
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || wget -qO- http://localhost:8761/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  prosumer-service:
+    build:
+      context: .
+      dockerfile: prosumer-service/Dockerfile
+    container_name: ecogrid-prosumer-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+      SPRING_PROFILES_ACTIVE: docker,prod
+      CONFIG_SERVER_IMPORT: configserver:http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME:-config-client}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?CONFIG_SERVER_PASSWORD must be set in .env}
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/actuator/health || wget -qO- http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  telemetry-service:
+    build:
+      context: .
+      dockerfile: telemetry-service/Dockerfile
+    container_name: ecogrid-telemetry-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+      SPRING_PROFILES_ACTIVE: docker,prod
+      CONFIG_SERVER_IMPORT: configserver:http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME:-config-client}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?CONFIG_SERVER_PASSWORD must be set in .env}
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/actuator/health || wget -qO- http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  matching-service:
+    build:
+      context: .
+      dockerfile: matching-service/Dockerfile
+    container_name: ecogrid-matching-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+      SPRING_PROFILES_ACTIVE: docker,prod
+      CONFIG_SERVER_IMPORT: configserver:http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME:-config-client}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?CONFIG_SERVER_PASSWORD must be set in .env}
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/actuator/health || wget -qO- http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  settlement-service:
+    build:
+      context: .
+      dockerfile: settlement-service/Dockerfile
+    container_name: ecogrid-settlement-service
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+      SPRING_PROFILES_ACTIVE: docker,prod
+      CONFIG_SERVER_IMPORT: configserver:http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME:-config-client}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?CONFIG_SERVER_PASSWORD must be set in .env}
+      EUREKA_URI: http://eureka-server:8761/eureka
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME:-ecogrid}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:?INTERNAL_SERVICE_TOKEN must be set in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8084/actuator/health || wget -qO- http://localhost:8084/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    container_name: ecogrid-api-gateway
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseG1GC"
+      SPRING_PROFILES_ACTIVE: docker,prod,prod
+      CONFIG_SERVER_IMPORT: configserver:http://config-server:8888
+      CONFIG_SERVER_USERNAME: ${CONFIG_SERVER_USERNAME:-config-client}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?CONFIG_SERVER_PASSWORD must be set in .env}
+      EUREKA_URI: http://eureka-server:8761/eureka
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must be set in .env}
+      ECOGRID_RATELIMIT_ENABLED: ${ECOGRID_RATELIMIT_ENABLED:-true}
+      ECOGRID_RATELIMIT_TRUST_PROXY_HEADERS: "true"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      prosumer-service:
+        condition: service_healthy
+      telemetry-service:
+        condition: service_healthy
+      matching-service:
+        condition: service_healthy
+      settlement-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || wget -qO- http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - ecogrid-internal
+
+  ecogrid-frontend:
+    build:
+      context: ./ecogrid-frontend
+      dockerfile: Dockerfile
+      args:
+        # Empty base URL uses same-origin /api/** routed through reverse-proxy
+        VITE_API_BASE_URL: "${VITE_API_BASE_URL-}"
+    container_name: ecogrid-frontend
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    networks:
+      - ecogrid-internal
+
+  reverse-proxy:
+    image: nginx:1.27-alpine
+    container_name: ecogrid-reverse-proxy
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./docker/nginx/prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TLS_CERT_DIR:-./docker/nginx/certs}:/etc/nginx/certs:ro
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+      ecogrid-frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    networks:
+      - ecogrid-internal
+
+networks:
+  ecogrid-internal:
+    driver: bridge
+
+volumes:
+  pgdata:

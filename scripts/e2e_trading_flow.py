@@ -96,15 +96,16 @@ def main():
     check("Tampered JWT at the Gateway", 401, s, b)
 
     # --- Direct calls that bypass the Gateway ---------------------------------------
-    s, b = call("GET", f"{MATCHING_DIRECT}/api/matching/trades", headers={"X-Auth-Role": "ADMIN"})
-    check("Direct to Matching with forged X-Auth-Role: ADMIN, no JWT", 401, s, b)
+    if os.environ.get("SKIP_DIRECT_CHECKS", "false").lower() != "true":
+        s, b = call("GET", f"{MATCHING_DIRECT}/api/matching/trades", headers={"X-Auth-Role": "ADMIN"})
+        check("Direct to Matching with forged X-Auth-Role: ADMIN, no JWT", 401, s, b)
 
-    s, b = call("POST", f"{SETTLEMENT_DIRECT}/api/wallet/deposit", {"amount": 1000},
-                headers={"X-Auth-Role": "BUYER", "X-Auth-Prosumer-Id": buyer_id})
-    check("Direct to Settlement: forged headers try to add wallet funds", 401, s, b)
+        s, b = call("POST", f"{SETTLEMENT_DIRECT}/api/wallet/deposit", {"amount": 1000},
+                    headers={"X-Auth-Role": "BUYER", "X-Auth-Prosumer-Id": buyer_id})
+        check("Direct to Settlement: forged headers try to add wallet funds", 401, s, b)
 
-    s, b = call("GET", f"{MATCHING_DIRECT}/api/matching/trades", token=buyer_token, headers={"X-Auth-Role": "ADMIN"})
-    check("Direct with BUYER JWT + forged ADMIN header (token role wins)", 403, s, b)
+        s, b = call("GET", f"{MATCHING_DIRECT}/api/matching/trades", token=buyer_token, headers={"X-Auth-Role": "ADMIN"})
+        check("Direct with BUYER JWT + forged ADMIN header (token role wins)", 403, s, b)
 
     # --- Telemetry --------------------------------------------------------------------
     s, b = call("POST", f"{GATEWAY}/api/telemetry",
