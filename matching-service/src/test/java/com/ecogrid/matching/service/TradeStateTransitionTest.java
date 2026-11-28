@@ -32,12 +32,14 @@ class TradeStateTransitionTest {
 
     @Mock
     private TradeRepository tradeRepository;
+    @Mock
+    private com.ecogrid.matching.repository.ListingRepository listingRepository;
 
     private TradeService tradeService;
 
     @BeforeEach
     void setUp() {
-        tradeService = new TradeService(tradeRepository);
+        tradeService = new TradeService(tradeRepository, listingRepository);
     }
 
     private Trade createTrade(TradeStatus status) {
@@ -139,5 +141,23 @@ class TradeStateTransitionTest {
         TradeResponse response = tradeService.updateStatus(TRADE_ID, TradeStatus.SETTLED);
         assertThat(response.getTradeStatus()).isEqualTo(TradeStatus.SETTLED);
     }
-}
 
+    @Test
+    @DisplayName("Cancelling a trade returns its reserved kWh to the listing")
+    void cancel_restoresEnergyToListing() {
+        Trade trade = createTrade(TradeStatus.MATCHED);
+        com.ecogrid.matching.entity.Listing listing = new com.ecogrid.matching.entity.Listing();
+        listing.setListingId(LISTING_ID);
+        listing.setEnergyAmount(new BigDecimal("10.00"));
+        listing.setAvailableAmount(new BigDecimal("0.00"));
+        listing.setStatus(com.ecogrid.matching.entity.ListingStatus.FILLED);
+        when(tradeRepository.findById(TRADE_ID)).thenReturn(Optional.of(trade));
+        when(listingRepository.findByIdWithLock(LISTING_ID)).thenReturn(Optional.of(listing));
+        when(tradeRepository.save(any(Trade.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        tradeService.updateStatus(TRADE_ID, TradeStatus.CANCELLED);
+
+        assertThat(listing.getAvailableAmount()).isEqualByComparingTo("10.00");
+        assertThat(listing.getStatus()).isEqualTo(com.ecogrid.matching.entity.ListingStatus.ACTIVE);
+    }
+}

@@ -10,30 +10,39 @@ import com.ecogrid.matching.repository.ListingRepository;
 import com.ecogrid.matching.repository.TradeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
- * The real order-clearing algorithm (FR-06) — not a mocked/hardcoded response.
+ * The order-clearing algorithm (FR-06).
  *
- * Given a buy order (amount + max acceptable price), this scans every
- * currently ACTIVE or PARTIALLY_FILLED listing whose price is at or below
- * the buyer's ceiling, applies price-time priority (cheapest listing first,
- * oldest among equal prices), and fills the order from the single best
- * listing:
+ * Given a buy order (amount + max acceptable price), candidates are every
+ * ACTIVE or PARTIALLY_FILLED listing priced at or below the buyer's ceiling,
+ * excluding the buyer's own listings, in price-time priority (cheapest first,
+ * oldest first among equal prices). The best candidate is locked
+ * ({@code SELECT ... FOR UPDATE}) and re-checked under the lock, so two
+ * concurrent orders can never sell the same kWh twice; if another order
+ * drained it first, the next candidate is tried.
  *
  *  matchedAmount  = min(buyer.energyAmount, bestListing.availableAmount)
  *  clearingPrice  = bestListing.pricePerUnit   (uniform-price-at-the-ask model)
  *
- * If the best listing cannot fully satisfy the requested amount, the trade
- * is created for the matched (partial) quantity — the response reflects what
- * was actually matched, not what was requested. If no listing qualifies at
- * all, {@link NoMatchFoundException} is thrown (HTTP 404 NO_MATCH_FOUND).
+ * An order fills from one listing per call; the response reports what was
+ * actually matched. If nothing qualifies, {@link NoMatchFoundException}
+ * (HTTP 404 NO_MATCH_FOUND) is thrown.
+ *
+ * Idempotency: if the buyer sends an {@code Idempotency-Key} that already
+ * produced a trade, that trade is returned and no new energy is reserved.
  */
 @Service
 public class MatchingEngine {
+
+    static final EnumSet<ListingStatus> OPEN_STATUSES = EnumSet.of(ListingStatus.ACTIVE, ListingStatus.PARTIALLY_FILLED);
 
     private final ListingRepository listingRepository;
     private final TradeRepository tradeRepository;
@@ -45,56 +54,57 @@ public class MatchingEngine {
 
     @Transactional
     public TradeResponse match(MatchRequest request) {
-        List<Listing> eligible = listingRepository
-                .findByStatusAndPricePerUnitLessThanEqualOrderByPricePerUnitAsc(ListingStatus.ACTIVE, request.getMaxPrice());
+        return match(request, null);
+    }
 
-        List<Listing> partiallyFilled = listingRepository
-                .findByStatusAndPricePerUnitLessThanEqualOrderByPricePerUnitAsc(ListingStatus.PARTIALLY_FILLED, request.getMaxPrice());
-
-        Listing candidate = concatSortedByPriceThenAge(eligible, partiallyFilled)
-                .stream()
-                .filter(l -> l.getAvailableAmount().compareTo(BigDecimal.ZERO) > 0)
-                .findFirst()
-                .orElseThrow(NoMatchFoundException::new);
-
-        // Pessimistic write lock ensures no concurrent trade can oversell this listing
-        Listing bestListing = listingRepository.findByIdWithLock(candidate.getListingId())
-                .orElseThrow(NoMatchFoundException::new);
-
-        if (bestListing.getAvailableAmount().compareTo(BigDecimal.ZERO) <= 0
-                || bestListing.getStatus() == ListingStatus.FILLED
-                || bestListing.getStatus() == ListingStatus.CANCELLED) {
-            throw new NoMatchFoundException();
+    @Transactional
+    public TradeResponse match(MatchRequest request, String idempotencyKey) {
+        String key = StringUtils.hasText(idempotencyKey) ? idempotencyKey.trim() : null;
+        if (key != null) {
+            Optional<Trade> previous = tradeRepository.findByBuyerIdAndIdempotencyKey(request.getBuyerId(), key);
+            if (previous.isPresent()) {
+                return toResponse(previous.get());
+            }
         }
 
-        BigDecimal matchedAmount = request.getEnergyAmount().min(bestListing.getAvailableAmount());
-        BigDecimal clearingPrice = bestListing.getPricePerUnit();
+        List<UUID> candidates = listingRepository.findCandidateIds(OPEN_STATUSES, request.getMaxPrice(), request.getBuyerId());
+        for (UUID candidateId : candidates) {
+            Optional<Listing> locked = listingRepository.findByIdWithLock(candidateId);
+            if (locked.isEmpty()) {
+                continue;
+            }
+            Listing listing = locked.get();
+            if (!OPEN_STATUSES.contains(listing.getStatus())
+                    || listing.getAvailableAmount().compareTo(BigDecimal.ZERO) <= 0
+                    || listing.getSellerId().equals(request.getBuyerId())) {
+                continue; // drained or closed by a concurrent order while we waited for the lock
+            }
+            return fill(listing, request, key);
+        }
+        throw new NoMatchFoundException();
+    }
 
-        BigDecimal remaining = bestListing.getAvailableAmount().subtract(matchedAmount);
-        bestListing.setAvailableAmount(remaining);
-        bestListing.setStatus(remaining.compareTo(BigDecimal.ZERO) == 0
-                ? ListingStatus.FILLED
-                : ListingStatus.PARTIALLY_FILLED);
-        listingRepository.save(bestListing);
+    private TradeResponse fill(Listing listing, MatchRequest request, String idempotencyKey) {
+        BigDecimal matchedAmount = request.getEnergyAmount().min(listing.getAvailableAmount());
+        BigDecimal remaining = listing.getAvailableAmount().subtract(matchedAmount);
+        listing.setAvailableAmount(remaining);
+        listing.setStatus(remaining.compareTo(BigDecimal.ZERO) == 0 ? ListingStatus.FILLED : ListingStatus.PARTIALLY_FILLED);
+        listingRepository.save(listing);
 
         Trade trade = new Trade();
-        trade.setListingId(bestListing.getListingId());
-        trade.setSellerId(bestListing.getSellerId());
+        trade.setListingId(listing.getListingId());
+        trade.setSellerId(listing.getSellerId());
         trade.setBuyerId(request.getBuyerId());
         trade.setEnergyAmount(matchedAmount);
-        trade.setClearingPrice(clearingPrice);
+        trade.setClearingPrice(listing.getPricePerUnit());
+        trade.setIdempotencyKey(idempotencyKey);
+        return toResponse(tradeRepository.save(trade));
+    }
 
-        Trade saved = tradeRepository.save(trade);
-
+    private TradeResponse toResponse(Trade saved) {
         return new TradeResponse(
                 saved.getTradeId(), saved.getListingId(), saved.getSellerId(), saved.getBuyerId(),
                 saved.getEnergyAmount(), saved.getClearingPrice(), saved.getTradeStatus(),
                 saved.getCreatedAt(), saved.getUpdatedAt());
-    }
-
-    private List<Listing> concatSortedByPriceThenAge(List<Listing> a, List<Listing> b) {
-        return java.util.stream.Stream.concat(a.stream(), b.stream())
-                .sorted(Comparator.comparing(Listing::getPricePerUnit).thenComparing(Listing::getCreatedAt))
-                .toList();
     }
 }

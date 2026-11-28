@@ -40,6 +40,10 @@ public class Trade {
     @Column(name = "trade_status", nullable = false, length = 30)
     private TradeStatus tradeStatus = TradeStatus.MATCHED;
 
+    /** Client-supplied key; the same buyer resending the same key gets the original trade back. */
+    @Column(name = "idempotency_key", length = 80)
+    private String idempotencyKey;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -105,6 +109,14 @@ public class Trade {
 
     public void setTradeStatus(TradeStatus tradeStatus) {
         this.tradeStatus = tradeStatus;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
     }
 
     public Instant getCreatedAt() {

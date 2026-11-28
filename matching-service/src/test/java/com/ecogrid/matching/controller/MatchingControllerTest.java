@@ -105,7 +105,7 @@ class MatchingControllerTest {
 
     @Test
     void match_returns200_withComputedTrade_forOwningBuyer() throws Exception {
-        when(matchingEngine.match(any())).thenReturn(
+        when(matchingEngine.match(any(), any())).thenReturn(
                 new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
                         TradeStatus.MATCHED, Instant.now(), Instant.now()));
 
@@ -135,7 +135,7 @@ class MatchingControllerTest {
 
     @Test
     void match_succeeds_forAdminActingOnBehalfOfAnyBuyer() throws Exception {
-        when(matchingEngine.match(any())).thenReturn(
+        when(matchingEngine.match(any(), any())).thenReturn(
                 new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
                         TradeStatus.MATCHED, Instant.now(), Instant.now()));
 
@@ -151,7 +151,7 @@ class MatchingControllerTest {
 
     @Test
     void match_returns404_whenNoMatchFound() throws Exception {
-        when(matchingEngine.match(any())).thenThrow(new NoMatchFoundException());
+        when(matchingEngine.match(any(), any())).thenThrow(new NoMatchFoundException());
 
         mockMvc.perform(post("/api/matching/match")
                         .header("X-Auth-Role", "BUYER")
@@ -208,7 +208,7 @@ class MatchingControllerTest {
 
     @Test
     void listings_returnsActiveListings() throws Exception {
-        when(listingService.activeListings()).thenReturn(List.of(
+        when(listingService.openListings(isNull(), isNull())).thenReturn(List.of(
                 new ListingResponse(LISTING_1_ID, SELLER_1_ID, new BigDecimal("10.0"), new BigDecimal("10.0"),
                         new BigDecimal("6.0"), ListingStatus.ACTIVE, Instant.now())));
 
@@ -297,5 +297,120 @@ class MatchingControllerTest {
                                 { "tradeStatus": "SETTLED" }
                                 """))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateStatus_toSettled_isForbidden_forTradePartyWithoutInternalToken() throws Exception {
+        when(tradeService.findById(TRADE_101_ID)).thenReturn(
+                new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
+                        TradeStatus.TRANSFER, Instant.now(), Instant.now()));
+
+        mockMvc.perform(patch("/api/matching/trades/" + TRADE_101_ID + "/status")
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", SELLER_1_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "tradeStatus": "SETTLED" }
+                                """))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(tradeService, org.mockito.Mockito.never()).updateStatus(any(), any());
+    }
+
+    @Test
+    void updateStatus_toSettled_isForbidden_forAdminWithoutInternalToken() throws Exception {
+        when(tradeService.findById(TRADE_101_ID)).thenReturn(
+                new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
+                        TradeStatus.TRANSFER, Instant.now(), Instant.now()));
+
+        mockMvc.perform(patch("/api/matching/trades/" + TRADE_101_ID + "/status")
+                        .header("X-Auth-Role", "ADMIN")
+                        .header("X-Auth-Prosumer-Id", BUYER_99_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "tradeStatus": "SETTLED" }
+                                """))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(tradeService, org.mockito.Mockito.never()).updateStatus(any(), any());
+    }
+
+    @Test
+    void trades_platformWideList_isForbidden_forBuyer() throws Exception {
+        mockMvc.perform(get("/api/matching/trades")
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", BUYER_2_ID.toString()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void tradeById_isForbidden_forNonParty_butAllowedForInternalCall() throws Exception {
+        when(tradeService.findById(TRADE_101_ID)).thenReturn(
+                new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
+                        TradeStatus.MATCHED, Instant.now(), Instant.now()));
+
+        mockMvc.perform(get("/api/matching/trades/" + TRADE_101_ID)
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", BUYER_99_ID.toString()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/matching/trades/" + TRADE_101_ID).header("X-Internal-Token", DEV_INTERNAL_TOKEN))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void updateListing_isForbidden_forOtherProsumer() throws Exception {
+        when(listingService.findById(LISTING_1_ID)).thenReturn(
+                new ListingResponse(LISTING_1_ID, SELLER_1_ID, new BigDecimal("10.0"), new BigDecimal("10.0"),
+                        new BigDecimal("6.0"), ListingStatus.ACTIVE, Instant.now()));
+
+        mockMvc.perform(put("/api/matching/listings/" + LISTING_1_ID)
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", SELLER_2_ID.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"pricePerUnit\": 1.00 }"))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(listingService, org.mockito.Mockito.never()).updatePrice(any(), any());
+    }
+
+    @Test
+    void cancelListing_returns204_forOwner() throws Exception {
+        when(listingService.findById(LISTING_1_ID)).thenReturn(
+                new ListingResponse(LISTING_1_ID, SELLER_1_ID, new BigDecimal("10.0"), new BigDecimal("10.0"),
+                        new BigDecimal("6.0"), ListingStatus.ACTIVE, Instant.now()));
+
+        mockMvc.perform(delete("/api/matching/listings/" + LISTING_1_ID)
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", SELLER_1_ID.toString()))
+                .andExpect(status().isNoContent());
+
+        org.mockito.Mockito.verify(listingService).cancel(LISTING_1_ID);
+    }
+
+    @Test
+    void sellerListings_isForbidden_forAnotherUsersSellerId() throws Exception {
+        mockMvc.perform(get("/api/matching/listings").param("sellerId", SELLER_1_ID.toString())
+                        .header("X-Auth-Role", "PROSUMER")
+                        .header("X-Auth-Prosumer-Id", SELLER_2_ID.toString()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void match_passesIdempotencyKeyToEngine() throws Exception {
+        when(matchingEngine.match(any(), eq("order-123"))).thenReturn(
+                new TradeResponse(TRADE_101_ID, LISTING_1_ID, SELLER_1_ID, BUYER_2_ID, new BigDecimal("5.0"), new BigDecimal("6.0"),
+                        TradeStatus.MATCHED, Instant.now(), Instant.now()));
+
+        mockMvc.perform(post("/api/matching/match")
+                        .header("X-Auth-Role", "BUYER")
+                        .header("X-Auth-Prosumer-Id", BUYER_2_ID.toString())
+                        .header("Idempotency-Key", "order-123")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "buyerId": "%s", "energyAmount": 5.0, "maxPrice": 7.0 }
+                                """.formatted(BUYER_2_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tradeId").value(TRADE_101_ID.toString()));
     }
 }

@@ -3,10 +3,9 @@ package com.ecogrid.matching.security;
 import java.util.Set;
 
 /**
- * Matching Service's authorization boundary (see docs/security.md — this
- * service runs no Spring Security filter of its own and trusts the
- * {@code X-Auth-Role} / {@code X-Auth-Prosumer-Id} headers the Gateway
- * attaches only after independently verifying the caller's JWT).
+ * Matching Service's authorization rules. The {@code X-Auth-Role} /
+ * {@code X-Auth-Prosumer-Id} values passed in are set by
+ * {@link JwtAuthorizationFilter} from a verified JWT (see docs/SECURITY.md).
  */
 public final class AccessGuard {
 
@@ -45,12 +44,35 @@ public final class AccessGuard {
     }
 
     public static void requireTradePartyOrPlatformRole(String callerRole, Object callerProsumerId, Object sellerId, Object buyerId) {
+        requireTradePartyOrPlatformRole(callerRole, callerProsumerId, sellerId, buyerId,
+                "Only a party to this trade, or ADMIN/OPERATOR, may change its status");
+    }
+
+    public static void requireTradePartyOrPlatformRole(String callerRole, Object callerProsumerId, Object sellerId,
+                                                       Object buyerId, String message) {
         if (callerRole != null && PLATFORM_ROLES.contains(callerRole)) {
             return;
         }
         if (callerProsumerId != null && ((sellerId != null && callerProsumerId.toString().equals(sellerId.toString())) || (buyerId != null && callerProsumerId.toString().equals(buyerId.toString())))) {
             return;
         }
-        throw new ForbiddenException("Only a party to this trade, or ADMIN/OPERATOR, may change its status");
+        throw new ForbiddenException(message);
+    }
+
+    /** The caller is the user named in the request, or ADMIN/OPERATOR. */
+    public static void requireSelfOrPlatformRole(String callerRole, Object callerProsumerId, Object targetId) {
+        if (callerRole != null && PLATFORM_ROLES.contains(callerRole)) {
+            return;
+        }
+        if (callerProsumerId != null && targetId != null && callerProsumerId.toString().equals(targetId.toString())) {
+            return;
+        }
+        throw new ForbiddenException("You may only view your own listings");
+    }
+
+    public static void requirePlatformRole(String callerRole) {
+        if (callerRole == null || !PLATFORM_ROLES.contains(callerRole)) {
+            throw new ForbiddenException("Requires ADMIN or OPERATOR");
+        }
     }
 }

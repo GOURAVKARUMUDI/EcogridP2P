@@ -5,7 +5,10 @@ import com.ecogrid.matching.entity.Trade;
 import com.ecogrid.matching.entity.TradeStatus;
 import com.ecogrid.matching.exception.InvalidTradeStateTransitionException;
 import com.ecogrid.matching.exception.TradeNotFoundException;
+import com.ecogrid.matching.entity.ListingStatus;
+import com.ecogrid.matching.repository.ListingRepository;
 import com.ecogrid.matching.repository.TradeRepository;
+import java.math.BigDecimal;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,9 +21,11 @@ import java.util.UUID;
 public class TradeService {
 
     private final TradeRepository tradeRepository;
+    private final ListingRepository listingRepository;
 
-    public TradeService(TradeRepository tradeRepository) {
+    public TradeService(TradeRepository tradeRepository, ListingRepository listingRepository) {
         this.tradeRepository = tradeRepository;
+        this.listingRepository = listingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -45,6 +50,9 @@ public class TradeService {
     public TradeResponse updateStatus(UUID id, TradeStatus newStatus) {
         Trade trade = getOrThrow(id);
         validateStateTransition(trade, newStatus);
+        if (newStatus == TradeStatus.CANCELLED && trade.getTradeStatus() != TradeStatus.CANCELLED) {
+            releaseReservedEnergy(trade);
+        }
         trade.setTradeStatus(newStatus);
         return toResponse(tradeRepository.save(trade));
     }
@@ -67,6 +75,26 @@ public class TradeService {
             }
         }
         throw new InvalidTradeStateTransitionException(trade.getTradeId(), current, newStatus);
+    }
+
+    /**
+     * Compensation for a cancelled trade: the kWh it reserved go back to the
+     * listing (unless the seller has since withdrawn the listing).
+     */
+    private void releaseReservedEnergy(Trade trade) {
+        if (trade.getListingId() == null) {
+            return;
+        }
+        listingRepository.findByIdWithLock(trade.getListingId()).ifPresent(listing -> {
+            if (listing.getStatus() == ListingStatus.CANCELLED) {
+                return;
+            }
+            BigDecimal restored = listing.getAvailableAmount().add(trade.getEnergyAmount()).min(listing.getEnergyAmount());
+            listing.setAvailableAmount(restored);
+            listing.setStatus(restored.compareTo(listing.getEnergyAmount()) == 0
+                    ? ListingStatus.ACTIVE : ListingStatus.PARTIALLY_FILLED);
+            listingRepository.save(listing);
+        });
     }
 
     private Trade getOrThrow(UUID id) {
