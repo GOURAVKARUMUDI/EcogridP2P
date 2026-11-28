@@ -90,7 +90,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-In `docker` profile, each service uses its own PostgreSQL database initialized via `docker/init-db.sql` + Flyway and requires `config-server` (`fail-fast=true`).
+In `docker` profile, each service uses its own PostgreSQL database initialized via `docker/init-db.sql` + Flyway and requires `config-server` (`fail-fast=true`). Verified on Apple Silicon (`arm64`) with all 9 containers healthy, 45/45 API E2E, 6/6 Playwright browser tests, and restart persistence (`docs/phase-2/evidence/docker-verification.txt`). If local PostgreSQL already uses port `5432`, set `POSTGRES_HOST_PORT=5439` in `.env`.
 
 ---
 
