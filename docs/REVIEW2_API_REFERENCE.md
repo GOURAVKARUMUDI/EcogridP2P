@@ -223,6 +223,7 @@
 - **Method:** `PATCH`
 - **Route:** `/api/matching/trades/{id}/status`
 - **Access:** Parties to the trade, `ADMIN`, `OPERATOR`, or Internal Service with `X-Internal-Token`
+- **`SETTLED` restriction:** only the Settlement service (`X-Internal-Token`) may set `SETTLED`. All other callers, including `ADMIN` and `OPERATOR`, get HTTP 403.
 - **Enforced Lifecycle:** `MATCHED` -> `TRANSFER` -> `SETTLED` or `CANCELLED`. Terminal states (`SETTLED`, `CANCELLED`) cannot be changed.
 
 ---
@@ -236,14 +237,10 @@
 - **Request Body:**
 ```json
 {
-  "tradeId": "d0192834-4482-4112-9812-748291029384",
-  "buyerId": "e8110a34-1111-2222-3333-444455556666",
-  "sellerId": "a7395804-942b-4228-98e3-fcf1b8bbf40e",
-  "energyAmountKwh": 20.0,
-  "pricePerKwh": 0.12,
-  "totalAmount": 2.40
+  "tradeId": "d0192834-4482-4112-9812-748291029384"
 }
 ```
+- **Amount:** the server calculates `transferAmount` = energy × clearing price, rounded half-up to 2 decimals. `transferAmount` may be sent, but a different value returns HTTP 400. Cancelled trades return HTTP 409.
 - **Response (201 Created):**
 ```json
 {

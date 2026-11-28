@@ -1,0 +1,49 @@
+EcoGrid E2E against http://localhost:8080  (2026-11-28 18:43:41)
+
+[PASS] Register seller (PROSUMER): HTTP 201 (expected 201)
+[PASS] Login seller -> JWT: HTTP 200 (expected 200)
+[PASS] Register buyer (BUYER): HTTP 201 (expected 201)
+[PASS] Login buyer -> JWT: HTTP 200 (expected 200)
+[PASS] Self-register as ADMIN is refused: HTTP 400 (expected 400) error=INVALID_ROLE
+[PASS] Login with bad credentials: HTTP 401 (expected 401) error=INVALID_CREDENTIALS
+[PASS] No JWT at the Gateway: HTTP 401 (expected 401) error=AUTH_HEADER_MISSING
+[PASS] Tampered JWT at the Gateway: HTTP 401 (expected 401) error=TOKEN_INVALID
+[PASS] Direct to Matching with forged X-Auth-Role: ADMIN, no JWT: HTTP 401 (expected 401) error=AUTH_HEADER_MISSING
+[PASS] Direct to Settlement: forged headers try to add wallet funds: HTTP 401 (expected 401) error=AUTH_HEADER_MISSING
+[PASS] Direct with BUYER JWT + forged ADMIN header (token role wins): HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Seller records a meter reading: HTTP 201 (expected 201)
+[PASS] Buyer reads seller's telemetry: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] BUYER tries to publish a listing: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Listing with 0 kWh is rejected: HTTP 400 (expected 400) error=VALIDATION_ERROR
+[PASS] Seller lists 100 kWh at 0.10/kWh: HTTP 201 (expected 201)
+[PASS] Buyer tries to change the seller's price: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Marketplace search maxPrice=0.10 shows the listing: HTTP 200 (expected 200)
+[PASS] Buyer orders 40 kWh (max 0.10): HTTP 200 (expected 200)
+[PASS] Same order resent with same Idempotency-Key returns the same trade: HTTP 200 (expected 200)
+[PASS] Listing now has 60 kWh left (not 20): HTTP 200 (expected 200)
+[PASS] Seller cannot buy their own listing: HTTP 404 (expected 404) error=NO_MATCH_FOUND
+[PASS] Second order of 10 kWh: HTTP 200 (expected 200)
+[PASS] Buyer cancels the second order: HTTP 200 (expected 200)
+[PASS] Cancelled kWh returned to the listing (back to 60): HTTP 200 (expected 200)
+[PASS] Buyer tries to mark the trade SETTLED without paying: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Seller marks the (simulated) energy transfer: HTTP 200 (expected 200)
+[PASS] Settle with an empty wallet: HTTP 409 (expected 409) error=INSUFFICIENT_BALANCE
+[PASS] Buyer adds 10.00 simulated funds: HTTP 200 (expected 200)
+[PASS] Settle with a lowballed transferAmount: HTTP 400 (expected 400) error=INVALID_ARGUMENT
+[PASS] Settle: amount computed by server (40 x 0.10 = 4.00): HTTP 201 (expected 201)
+[PASS] Settling the same trade twice: HTTP 409 (expected 409) error=SETTLEMENT_CONFLICT
+[PASS] Buyer balance is 6.00: HTTP 200 (expected 200)
+[PASS] Seller balance is 4.00: HTTP 200 (expected 200)
+[PASS] Trade is now SETTLED in Matching: HTTP 200 (expected 200)
+[PASS] SHA-256 hash recomputes and matches: HTTP 200 (expected 200)
+[PASS] Buyer ledger has DEBIT and DEPOSIT: HTTP 200 (expected 200)
+[PASS] Register outsider (BUYER): HTTP 201 (expected 201)
+[PASS] Login outsider -> JWT: HTTP 200 (expected 200)
+[PASS] Outsider reads someone else's settlement: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Outsider reads someone else's trade: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Non-admin reads the platform-wide trade list: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Outsider reads another user's wallet: HTTP 403 (expected 403) error=ACCESS_DENIED
+[PASS] Seller withdraws the rest of the listing: HTTP 204 (expected 204)
+[PASS] Listing is CANCELLED but kept for history: HTTP 200 (expected 200)
+
+45/45 checks passed
