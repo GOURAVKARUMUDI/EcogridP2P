@@ -6,11 +6,11 @@
 | Stage | Description | Status | Notes |
 |---|---|---|---|
 | Stage 0 | Repository Audit & Baseline Preservation | **DONE** | Baseline verified (176 backend + 14 frontend = 190 tests passing). Audit recorded in `docs/phase-2/BASELINE_AUDIT.md`. |
-| Stage 1 | Spring Cloud Config Server (`config-server:8888`) | IN PROGRESS | Native repo, Basic Auth, Config Client integration, profile & failure tests |
-| Stage 2 | Microservices Architecture Hardening | PENDING | Controller/service hygiene, validation, error handling, DB info sanitization |
-| Stage 3 | Advanced JWT Security | PENDING | Algorithm pinning, `JavaTimeModule` filter fixes, actuator lockdown, headers, negative security tests |
-| Stage 4 | API Gateway & Load Balancing | PENDING | Timeouts, size limits, Caffeine cache, macOS Netty DNS profile, live 2-instance LB demo |
-| Stage 5 | Inter-Service Communication & Resilience | PENDING | Correlation ID propagation, 5xx mapping, safe read retries, resilience verification |
+| Stage 1 | Spring Cloud Config Server (`config-server:8888`) | **DONE** | Native config repo, Basic Auth, Config Client integrated in gateway & 4 services, 11/11 tests passing |
+| Stage 2 | Microservices Architecture Hardening | IN PROGRESS | Controller/service hygiene, validation, error handling, DB info sanitization |
+| Stage 3 | Advanced JWT Security | IN PROGRESS | Algorithm pinning, `JavaTimeModule` filter fixes, actuator lockdown, headers, negative security tests |
+| Stage 4 | API Gateway & Load Balancing | IN PROGRESS | Timeouts, size limits, Caffeine cache, macOS Netty DNS profile, live 2-instance LB demo |
+| Stage 5 | Inter-Service Communication & Resilience | IN PROGRESS | Correlation ID propagation, 5xx mapping, safe read retries, resilience verification |
 | Stage 6 | Database & Supabase Integration | PENDING | Schema/Flyway audit, non-leaking DB diagnostics, persistence verification |
 | Stage 7 | Complete Energy Trading Workflow | PENDING | Live 23-step end-to-end verification + simulated labeling |
 | Stage 8 | Transactional Outbox & Settlement Consistency | PENDING | Fix concurrent `revertTradeSettling` race & stale `SETTLING` split-brain race; add concurrency/recovery tests |
