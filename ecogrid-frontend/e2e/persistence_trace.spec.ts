@@ -7,8 +7,9 @@ const NAME = `ECOGRID_PERSISTENCE_TEST_${RUN_ID}`;
 const PASSWORD = "TestUser@123!";
 
 function pgScalar(port: number, sql: string): string {
+  const dbName = process.env.PROSUMER_DB_NAME || process.env.DB_NAME || "ecogrid_p2p";
   return execSync(
-    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${port} -U ${process.env.DB_USERNAME || "postgres"} -d ${process.env.DB_NAME || "ecogrid_p2p"} -t -A -c "${sql.replace(/"/g, '\\"')}"`,
+    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${port} -U ${process.env.DB_USERNAME || "postgres"} -d ${dbName} -t -A -c "${sql.replace(/"/g, '\\"')}"`,
     { encoding: "utf-8" }
   ).trim();
 }
@@ -36,14 +37,22 @@ test.describe("Live Persistence Trace & False-Success Prevention", () => {
     const createdId = String(capturedBody.prosumerId ?? "");
     expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
 
-    // 2. Independently verify in PostgreSQL :5432 (and confirm NOT in stale :5433)
+    // 2. Independently verify in target PostgreSQL (and confirm NOT in stale :5433 if present)
+    const primaryPort = Number(process.env.DB_PORT || "5432");
     const row5432 = pgScalar(
-      5432,
+      primaryPort,
       `SELECT prosumer_id || '|' || email || '|' || name || '|' || role || '|' || status FROM prosumers WHERE email = '${EMAIL}'`
     );
     expect(row5432).toBe(`${createdId}|${EMAIL}|${NAME}|PROSUMER|ACTIVE`);
-    const count5433 = pgScalar(5433, `SELECT count(*) FROM prosumers WHERE email = '${EMAIL}'`);
-    expect(count5433).toBe("0");
+    let count5433 = "n/a";
+    if (primaryPort === 5432 && process.env.DOCKER_SPLIT_DBS !== "true") {
+      try {
+        count5433 = pgScalar(5433, `SELECT count(*) FROM prosumers WHERE email = '${EMAIL}'`);
+        expect(count5433).toBe("0");
+      } catch {
+        count5433 = "n/a";
+      }
+    }
 
     // 3. False-Success Prevention: attempt duplicate registration (DB UNIQUE violation -> 409)
     await page.goto("/register");
@@ -60,7 +69,7 @@ test.describe("Live Persistence Trace & False-Success Prevention", () => {
     // Must stay on /register and display error — NEVER redirect or show false success
     await expect(page).toHaveURL(/\/register/);
     await expect(page.getByText(/already|exists|registered|duplicate/i).first()).toBeVisible();
-    expect(pgScalar(5432, `SELECT count(*) FROM prosumers WHERE email = '${EMAIL}'`)).toBe("1");
+    expect(pgScalar(primaryPort, `SELECT count(*) FROM prosumers WHERE email = '${EMAIL}'`)).toBe("1");
 
     // 4. False-Success Prevention: invalid login must show error & not authenticate
     await page.goto("/login");

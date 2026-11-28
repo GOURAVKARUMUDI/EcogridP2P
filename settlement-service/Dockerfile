@@ -14,8 +14,9 @@ COPY matching-service/pom.xml matching-service/pom.xml
 COPY settlement-service/pom.xml settlement-service/pom.xml
 COPY coverage-report/pom.xml coverage-report/pom.xml
 RUN mvn -q -N install
+COPY matching-service/src matching-service/src
 COPY settlement-service/src settlement-service/src
-RUN mvn -q -pl settlement-service -am clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -q -N install && mvn -q -pl settlement-service -am -DskipTests clean package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app

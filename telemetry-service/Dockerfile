@@ -15,7 +15,7 @@ COPY settlement-service/pom.xml settlement-service/pom.xml
 COPY coverage-report/pom.xml coverage-report/pom.xml
 RUN mvn -q -N install
 COPY telemetry-service/src telemetry-service/src
-RUN mvn -q -pl telemetry-service -am clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -q -N install && mvn -q -pl telemetry-service -Dmaven.test.skip=true clean package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app

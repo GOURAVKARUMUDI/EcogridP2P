@@ -8,9 +8,21 @@ const BUYER_EMAIL = `${PREFIX.toLowerCase()}_buyer@example.com`;
 const PASSWORD = "TestUser@123!";
 const DEMO_PASSWORD = "Password@123";
 
+function resolveDbName(sql: string): string {
+  if (process.env.DOCKER_SPLIT_DBS !== "true") {
+    return process.env.DB_NAME || "ecogrid_p2p";
+  }
+  const lower = sql.toLowerCase();
+  if (lower.includes("from telemetry")) return "ecogrid_telemetry";
+  if (lower.includes("from energy_listings") || lower.includes("from trades")) return "ecogrid_matching";
+  if (lower.includes("from settlements") || lower.includes("from settlement_outbox") || lower.includes("from wallets") || lower.includes("from wallet_transactions")) return "ecogrid_settlement";
+  return "ecogrid_prosumer";
+}
+
 function pgScalar(sql: string): string {
+  const dbName = resolveDbName(sql);
   return execSync(
-    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${process.env.DB_PORT || "5432"} -U ${process.env.DB_USERNAME || "postgres"} -d ${process.env.DB_NAME || "ecogrid_p2p"} -t -A -c "${sql.replace(/"/g, '\\"')}"`,
+    `PGPASSWORD=${process.env.DB_PASSWORD || "root"} psql -h ${process.env.DB_HOST || "localhost"} -p ${process.env.DB_PORT || "5432"} -U ${process.env.DB_USERNAME || "postgres"} -d ${dbName} -t -A -c "${sql.replace(/"/g, '\\"')}"`,
     { encoding: "utf-8" }
   ).trim();
 }

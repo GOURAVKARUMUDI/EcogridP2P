@@ -15,7 +15,7 @@ COPY settlement-service/pom.xml settlement-service/pom.xml
 COPY coverage-report/pom.xml coverage-report/pom.xml
 RUN mvn -q -N install
 COPY api-gateway/src api-gateway/src
-RUN mvn -q -pl api-gateway -am clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -q -N install && mvn -q -pl api-gateway -Dmaven.test.skip=true clean package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
