@@ -18,9 +18,9 @@
 | Stage 10 | Dependency Security & Build Quality | **DONE** | Resolved 10/12 npm vulns (0 critical, 0 high; 2 non-exploitable moderate `react-router` SSR/redirect vulns documented); eliminated all 5 Maven/runtime warnings |
 | Stage 11 | Comprehensive Automated Testing | **DONE** | 235 backend tests (incl. 14 Spring Cloud Contract provider+consumer tests + 4-thread PG concurrency + 21 new service/controller/outbox tests) + 17 frontend unit tests |
 | Stage 12 | JaCoCo Code Coverage | **DONE** | JaCoCo 0.8.12 per-module + aggregate (`coverage-report`): **82.6% line** (1933/2341), **61.8% branch** (376/608) |
-| Stage 13 | Docker & Startup Automation | IN PROGRESS | Updating `docker-compose.yml`, `.env.example`, startup/shutdown scripts, and dual-instance load balancing demo script |
-| Stage 14 | API Documentation & Postman | IN PROGRESS | Creating Phase 2 Postman collection + environment |
-| Stage 15 | GitHub Actions CI/CD | IN PROGRESS | Updating `.github/workflows/ci.yml` for `phase-2`, contract tests, JaCoCo artifacts, and npm security gate |
+| Stage 13 | Docker & Startup Automation | **DONE** | Updated `docker-compose.yml` (added `config-server`, fixed `JWT_SECRET` on all 4 services, added healthchecks, bound DB to localhost), `.env.example`, `start_services.sh`, `stop_services.sh`, `start-all.command`, and `demo_load_balancing.sh` |
+| Stage 14 | API Documentation & Postman | **DONE** | OpenAPI Bearer auth verified; created Phase 2 Postman collection + environment in `docs/phase-2/postman/` (no committed secrets) |
+| Stage 15 | GitHub Actions CI/CD | **DONE** | Updated `.github/workflows/ci.yml` for `phase-2`, Spring Cloud Contract + JaCoCo upload, and `npm audit --audit-level=high` gate |
 | Stage 16 | Review 2 Documentation Suite | PENDING | Complete all 16 documents in `docs/phase-2/` + Mermaid diagrams + root `README.md` |
-| Stage 17 | Final Live Demonstration | PENDING | Reproducible scripts + real evidence capture in `docs/phase-2/evidence/` |
+| Stage 17 | Final Live Demonstration | IN PROGRESS | Launching updated 7-service stack + frontend and capturing real evidence (Config Server, Eureka, LB, E2E, resilience, Playwright) |
 | Stage 18 | Final Verification & Git Hygiene | PENDING | Full `mvn clean verify`, frontend checks, Playwright, live LB/trading checks, clean commits |

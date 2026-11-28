@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, master, develop, "feature/**"]
+    branches: [main, master, develop, phase-2, "feature/**"]
   pull_request:
 
 jobs:
   backend:
-    name: Backend (Maven, 6 modules)
+    name: Backend (Maven, 8 modules + Contracts + JaCoCo)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -34,23 +34,41 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - name: Create schema and demo data (same files as local setup)
+      - name: Create schema and demo data
         run: |
           for f in $(ls supabase/migrations/*.sql | sort); do
             psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f "$f"
           done
           psql -h localhost -U postgres -d ecogrid_p2p -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
-      - name: Build and test
+      - name: Build, unit/integration/contract tests, and JaCoCo coverage
         run: mvn -B clean verify
-      - name: Upload test reports
+      - name: Print JaCoCo aggregate coverage summary
+        run: |
+          python3 -c "
+          import xml.etree.ElementTree as ET
+          root = ET.parse('coverage-report/target/site/jacoco-aggregate/jacoco.xml').getroot()
+          for c in root.findall('counter'):
+              if c.attrib['type'] in ('LINE', 'BRANCH'):
+                  cov, mis = int(c.attrib['covered']), int(c.attrib['missed'])
+                  print(f\"{c.attrib['type']}: {100*cov/(cov+mis):.1f}% ({cov}/{cov+mis})\")
+          "
+      - name: Upload Surefire test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
           path: "*/target/surefire-reports/*.txt"
+      - name: Upload JaCoCo coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-coverage-reports
+          path: |
+            coverage-report/target/site/jacoco-aggregate/**
+            */target/site/jacoco/**
 
   frontend:
-    name: Frontend (lint, test, build)
+    name: Frontend (lint, unit tests, build, security audit)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,3 +84,5 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Security audit (fail on high/critical vulnerabilities)
+        run: npm audit --audit-level=high

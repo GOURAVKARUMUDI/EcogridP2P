@@ -1,0 +1,310 @@
+{
+  "info": {
+    "name": "EcoGrid P2P — Phase 2 Complete Verification Collection",
+    "description": "End-to-end Postman collection for EcoGrid P2P Phase 2: Config Server, Eureka Discovery, Gateway Routing, JWT Auth (positive & negative), RBAC, Telemetry, Marketplace Listings, Order Matching, Simulated Wallet, Settlement & SHA-256 Micro-Ledger Verification. Populate demoPassword and configPassword in the environment before running (no secrets are committed).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Platform Health, Config Server & Eureka",
+      "item": [
+        {
+          "name": "Config Server Health",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Config Server UP', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"
+          ]}}],
+          "request": { "method": "GET", "url": "{{configServerUrl}}/actuator/health" }
+        },
+        {
+          "name": "Config Server Rejects Unauthenticated Config Fetch (401)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Unauthenticated config rejected', () => pm.response.to.have.status(401));"
+          ]}}],
+          "request": { "method": "GET", "url": "{{configServerUrl}}/matching-service/default" }
+        },
+        {
+          "name": "Config Server Authenticated Config Fetch (200)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Centralized config retrieved', () => { pm.response.to.have.status(200); pm.expect(pm.response.text()).to.include('config-server'); });"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "auth": { "type": "basic", "basic": [
+              { "key": "username", "value": "{{configUsername}}", "type": "string" },
+              { "key": "password", "value": "{{configPassword}}", "type": "string" }
+            ]},
+            "url": "{{configServerUrl}}/matching-service/default"
+          }
+        },
+        {
+          "name": "Eureka Registry Apps",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Eureka lists services', () => { pm.response.to.have.status(200); pm.expect(pm.response.text()).to.include('PROSUMER-SERVICE'); });"
+          ]}}],
+          "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": "{{eurekaUrl}}/eureka/apps" }
+        },
+        {
+          "name": "API Gateway Health",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('Gateway UP', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"
+          ]}}],
+          "request": { "method": "GET", "url": "{{baseUrl}}/actuator/health" }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication & Negative Security Tests",
+      "item": [
+        {
+          "name": "Reject Missing JWT on Protected Route (401)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 AUTH_HEADER_MISSING', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error).to.eql('AUTH_HEADER_MISSING'); });"
+          ]}}],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/matching/listings" }
+        },
+        {
+          "name": "Reject Tampered JWT (401)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('401 TOKEN_INVALID', () => { pm.response.to.have.status(401); pm.expect(pm.response.json().error).to.eql('TOKEN_INVALID'); });"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhdHRhY2tlciJ9.invalid-signature" }],
+            "url": "{{baseUrl}}/api/matching/listings"
+          }
+        },
+        {
+          "name": "Block Self-Registration as ADMIN (400)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('400 INVALID_ROLE', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().error).to.eql('INVALID_ROLE'); });"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Attacker\",\"email\":\"attacker_pm@example.com\",\"password\":\"StrongPass@123\",\"gridNodeId\":\"NODE-999\",\"accountType\":\"ADMIN\"}" },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Register Prosumer (201)",
+          "event": [
+            { "listen": "prerequest", "script": { "exec": [
+              "const run = Date.now();",
+              "pm.environment.set('prosumerEmail', 'pm_prosumer_' + run + '@example.com');",
+              "pm.environment.set('buyerEmail', 'pm_buyer_' + run + '@example.com');"
+            ]}},
+            { "listen": "test", "script": { "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.environment.set('prosumerId', pm.response.json().prosumerId);"
+            ]}}
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Postman Prosumer\",\"email\":\"{{prosumerEmail}}\",\"password\":\"{{demoPassword}}\",\"gridNodeId\":\"NODE-PM-S1\",\"accountType\":\"PROSUMER\"}" },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Register Buyer (201)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "pm.environment.set('buyerId', pm.response.json().prosumerId);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Postman Buyer\",\"email\":\"{{buyerEmail}}\",\"password\":\"{{demoPassword}}\",\"gridNodeId\":\"NODE-PM-B1\",\"accountType\":\"BUYER\"}" },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Login Prosumer (Capture JWT)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK + Bearer JWT', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string'); });",
+            "pm.environment.set('prosumerToken', pm.response.json().token);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{prosumerEmail}}\",\"password\":\"{{demoPassword}}\"}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Buyer (Capture JWT)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK + Bearer JWT', () => pm.response.to.have.status(200));",
+            "pm.environment.set('buyerToken', pm.response.json().token);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{buyerEmail}}\",\"password\":\"{{demoPassword}}\"}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Admin (Capture JWT)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK', () => pm.response.to.have.status(200));",
+            "pm.environment.set('adminToken', pm.response.json().token);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"admin@example.com\",\"password\":\"{{demoPassword}}\"}" },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "RBAC: Prosumer Denied Admin Audit Logs (403)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('403 Forbidden for non-ADMIN', () => pm.response.to.have.status(403));"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{prosumerToken}}" }],
+            "url": "{{baseUrl}}/api/prosumers/admin/audit-logs"
+          }
+        },
+        {
+          "name": "RBAC: Admin Allowed Service Health Aggregation (200)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK for ADMIN', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().services.length).to.be.above(0); });"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/admin/services/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Complete P2P Energy Trading & Settlement Workflow",
+      "item": [
+        {
+          "name": "Prosumer Submits Smart-Meter Telemetry (201)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201 Created + netSurplus=18.5', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().netSurplus).to.eql(18.5); });"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{prosumerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"prosumerId\":\"{{prosumerId}}\",\"energyGenerated\":25.0,\"energyConsumed\":6.5}" },
+            "url": "{{baseUrl}}/api/telemetry"
+          }
+        },
+        {
+          "name": "Prosumer Publishes Energy Listing (201)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201 Created', () => pm.response.to.have.status(201));",
+            "pm.environment.set('listingId', pm.response.json().listingId);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{prosumerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"sellerId\":\"{{prosumerId}}\",\"energyAmount\":15.0,\"pricePerUnit\":0.05}" },
+            "url": "{{baseUrl}}/api/matching/list"
+          }
+        },
+        {
+          "name": "Buyer Tops Up Simulated Wallet (200)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK simulated INR wallet', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().simulated).to.eql(true); });"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{buyerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"amount\":100.00}" },
+            "url": "{{baseUrl}}/api/wallet/deposit"
+          }
+        },
+        {
+          "name": "Buyer Matches Buy Order (Idempotency-Key)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK Trade Created', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().tradeStatus).to.eql('MATCHED'); });",
+            "pm.environment.set('tradeId', pm.response.json().tradeId);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{buyerToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "pm-match-{{$timestamp}}" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"buyerId\":\"{{buyerId}}\",\"energyAmount\":10.0,\"maxPrice\":0.10}" },
+            "url": "{{baseUrl}}/api/matching/match"
+          }
+        },
+        {
+          "name": "Buyer Advances Trade to TRANSFER (200)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('200 OK TRANSFER', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().tradeStatus).to.eql('TRANSFER'); });"
+          ]}}],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{buyerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"tradeStatus\":\"TRANSFER\"}" },
+            "url": "{{baseUrl}}/api/matching/trades/{{tradeId}}/status"
+          }
+        },
+        {
+          "name": "Prosumer Settles Trade via Settlement Service (201)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('201 Created SETTLED + SHA-256 hash', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().settlementStatus).to.eql('SETTLED'); pm.expect(pm.response.json().transactionHash).to.have.lengthOf(64); });",
+            "pm.environment.set('settlementId', pm.response.json().settlementId);"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{prosumerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"tradeId\":\"{{tradeId}}\"}" },
+            "url": "{{baseUrl}}/api/settlement"
+          }
+        },
+        {
+          "name": "Reject Duplicate Settlement (409 Conflict)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('409 SETTLEMENT_CONFLICT', () => { pm.response.to.have.status(409); pm.expect(pm.response.json().error).to.eql('SETTLEMENT_CONFLICT'); });"
+          ]}}],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{prosumerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"tradeId\":\"{{tradeId}}\"}" },
+            "url": "{{baseUrl}}/api/settlement"
+          }
+        },
+        {
+          "name": "Verify Settlement SHA-256 Micro-Ledger Hash (200)",
+          "event": [{ "listen": "test", "script": { "exec": [
+            "pm.test('SHA-256 hash verified=true', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().verified).to.eql(true); });"
+          ]}}],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{prosumerToken}}" }],
+            "url": "{{baseUrl}}/api/settlement/{{settlementId}}/verify"
+          }
+        }
+      ]
+    }
+  ]
+}
