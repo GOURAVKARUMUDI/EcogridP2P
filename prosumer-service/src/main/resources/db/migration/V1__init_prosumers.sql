@@ -1,14 +1,22 @@
+-- Flyway migration for the docker/cloud profiles, where each service owns its own
+-- database (see docker/init-db.sql). Mirrors supabase/migrations, minus foreign
+-- keys that would cross service boundaries. The local default profile instead
+-- uses one shared database built from supabase/migrations (Flyway disabled).
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 CREATE TABLE prosumers (
-    prosumer_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name          VARCHAR(120) NOT NULL,
-    email         VARCHAR(180) NOT NULL,
-    password      VARCHAR(255) NOT NULL,
-    grid_node_id  VARCHAR(60)  NOT NULL,
-    role          VARCHAR(20)  NOT NULL DEFAULT 'PROSUMER',
-    status        VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE',
-    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+    prosumer_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name         VARCHAR(150) NOT NULL,
+    email        VARCHAR(255) NOT NULL UNIQUE,
+    password     VARCHAR(255) NOT NULL,
+    grid_node_id VARCHAR(100) NOT NULL,
+    role         VARCHAR(30)  NOT NULL DEFAULT 'PROSUMER',
+    status       VARCHAR(30)  NOT NULL DEFAULT 'ACTIVE',
+    created_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT prosumer_role_check CHECK (role IN ('ADMIN', 'PROSUMER', 'BUYER', 'OPERATOR')),
+    CONSTRAINT prosumer_status_check CHECK (status IN ('ACTIVE', 'INACTIVE', 'SUSPENDED'))
 );
 
-CREATE UNIQUE INDEX idx_prosumer_email ON prosumers (email);
-CREATE INDEX idx_prosumer_grid_node ON prosumers (grid_node_id);
+CREATE INDEX idx_prosumers_email ON prosumers (email);
+CREATE INDEX idx_prosumers_grid_node ON prosumers (grid_node_id);

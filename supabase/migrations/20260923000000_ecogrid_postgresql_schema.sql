@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS energy_listings (
     CONSTRAINT energy_amount_positive CHECK (energy_amount > 0),
     CONSTRAINT remaining_energy_non_negative CHECK (remaining_energy >= 0),
     CONSTRAINT price_positive CHECK (price_per_kwh > 0),
-    CONSTRAINT listing_status_check CHECK (listing_status IN ('ACTIVE', 'PARTIALLY_MATCHED', 'MATCHED', 'CANCELLED', 'EXPIRED'))
+    CONSTRAINT listing_status_check CHECK (listing_status IN ('ACTIVE', 'PARTIALLY_FILLED', 'FILLED', 'PARTIALLY_MATCHED', 'MATCHED', 'CANCELLED', 'EXPIRED'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_listings_seller ON energy_listings(seller_id);
