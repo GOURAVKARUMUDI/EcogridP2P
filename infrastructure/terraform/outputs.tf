@@ -35,5 +35,5 @@ output "application_https_url" {
 
 output "ssh_command" {
   description = "Key-only SSH command to administer the Azure VM"
-  value       = "ssh ${var.admin_username}@${azurerm_public_ip.ecogrid.ip_address}"
+  value       = "ssh -i ~/.ssh/ecogrid_azure_ed25519 ${var.admin_username}@${azurerm_public_ip.ecogrid.fqdn}"
 }

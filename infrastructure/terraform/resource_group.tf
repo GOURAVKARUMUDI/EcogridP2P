@@ -1,9 +1,9 @@
 locals {
   common_tags = {
-    project     = var.project_name
-    environment = "prod"
-    managed_by  = "terraform"
-    phase       = "phase-3-final-review"
+    Project     = "EcoGrid"
+    Environment = "Production"
+    Phase       = "Phase3"
+    ManagedBy   = "Terraform"
   }
 }
 

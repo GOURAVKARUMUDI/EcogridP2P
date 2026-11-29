@@ -20,9 +20,9 @@ variable "project_name" {
 }
 
 variable "location" {
-  description = "Azure region (e.g. centralindia, southeastasia, eastus)"
+  description = "Azure region. South India is the Indian region offering 2 vCPU / 8 GiB sizes to this Free Trial subscription (Central India offers none)."
   type        = string
-  default     = "centralindia"
+  default     = "southindia"
 }
 
 variable "dns_label" {
@@ -39,11 +39,11 @@ variable "dns_label" {
 variable "vm_size" {
   description = "Azure Linux VM SKU sized for 10 Docker containers (~3.04 GiB workload RAM + OS/Docker -> 8 GiB RAM recommended)"
   type        = string
-  default     = "Standard_B2ms"
+  default     = "Standard_D2as_v5"
 
   validation {
-    condition     = contains(["Standard_B2ms", "Standard_B2s_v2", "Standard_B2as_v2", "Standard_D2s_v5", "Standard_D2as_v5", "Standard_B2s"], var.vm_size)
-    error_message = "vm_size must be a supported 2-vCPU Azure SKU (8 GiB Standard_B2ms or Standard_B2s_v2 recommended)."
+    condition     = contains(["Standard_D2as_v5", "Standard_D2as_v6", "Standard_D2s_v5"], var.vm_size)
+    error_message = "vm_size must be a 2 vCPU / 8 GiB size available to this subscription in southindia (Standard_D2as_v5 recommended)."
   }
 }
 
@@ -78,7 +78,7 @@ variable "admin_username" {
 variable "ssh_public_key_path" {
   description = "Local path to SSH public key for key-only VM authentication"
   type        = string
-  default     = "~/.ssh/id_ed25519.pub"
+  default     = "~/.ssh/ecogrid_azure_ed25519.pub"
 }
 
 variable "allowed_ssh_cidr" {
@@ -86,7 +86,7 @@ variable "allowed_ssh_cidr" {
   type        = string
 
   validation {
-    condition     = can(cidrhost(var.allowed_ssh_cidr, 0))
+    condition     = can(cidrhost(var.allowed_ssh_cidr, 0)) && var.allowed_ssh_cidr != "0.0.0.0/0"
     error_message = "allowed_ssh_cidr must be a valid IPv4 CIDR block (e.g. <your-ip>/32)."
   }
 }

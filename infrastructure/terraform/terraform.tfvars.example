@@ -1,8 +1,8 @@
 subscription_id     = "00000000-0000-0000-0000-000000000000"
 project_name        = "ecogrid-p2p"
-location            = "centralindia"
+location            = "southindia"
 dns_label           = "ecogrid-p2p-demo"
-vm_size             = "Standard_B2ms"
+vm_size             = "Standard_D2as_v5"
 os_disk_size_gb     = 32
 data_disk_size_gb   = 32
 admin_username      = "azureuser"

@@ -68,3 +68,4 @@ infrastructure/terraform/*.tfstate.*
 infrastructure/terraform/terraform.tfvars
 infrastructure/terraform/tfplan
 docker/nginx/prod-https.conf
+infrastructure/terraform/tfplan*

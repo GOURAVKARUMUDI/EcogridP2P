@@ -20,6 +20,10 @@ resource "azurerm_linux_virtual_machine" "ecogrid" {
     disk_size_gb         = var.os_disk_size_gb
   }
 
+  # Trusted Launch (supported by Ubuntu 24.04 Gen2 images)
+  secure_boot_enabled = true
+  vtpm_enabled        = true
+
   source_image_reference {
     publisher = "Canonical"
     offer     = "ubuntu-24_04-lts"
@@ -32,4 +36,9 @@ resource "azurerm_linux_virtual_machine" "ecogrid" {
     git_repo_url   = var.git_repo_url
     git_branch     = var.git_branch
   }))
+
+  # cloud-init only runs at first boot; later template edits must not recreate the VM.
+  lifecycle {
+    ignore_changes = [custom_data]
+  }
 }
