@@ -59,3 +59,4 @@ Full numbers: [TEST_RESULTS.md](TEST_RESULTS.md).
 - Hosting time is bounded by the Free Trial credit and its expiry (≈ $3.17/day).
 - Seeded demo accounts use a published password; data is synthetic.
 - Wallets, energy transfer and telemetry are simulations.
+- Swagger UI's generated *Servers* entry shows the internal Docker address, so "Try it out" from the public page does not reach the service; use the public `/api/**` routes (e.g. with curl or the frontend) instead.
