@@ -18,4 +18,4 @@
 1. Single-instance in-memory rate limiter (`ConcurrentHashMap`, bounded to 10,000 buckets).
 2. Browser JWT stored in `localStorage` (SPA trade-off vs. `HttpOnly` cookies).
 3. Shared symmetric `HS256` signing key across services (vs. asymmetric `RS256`/JWKS).
-4. Local HTTP transport (`http://localhost:8088`) for local academic demonstration (no public cloud TLS).
+4. Public transport is HTTPS only on Azure (https://ecogrid-p2p-gourav.southindia.cloudapp.azure.com): Let's Encrypt certificate, HTTP→HTTPS 301, HSTS, TLS 1.2/1.3; NSG exposes only 80/443 (+22 from one admin IP); PostgreSQL, Eureka, Config Server and service ports have no host mapping and were verified closed from the internet. Seeded demo accounts use a published password and synthetic data only.

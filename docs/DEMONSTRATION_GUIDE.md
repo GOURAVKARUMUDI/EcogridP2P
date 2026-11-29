@@ -1,6 +1,8 @@
-# EcoGrid P2P — Final Review Demonstration Guide (Local Docker)
+# EcoGrid P2P — Final Review Demonstration Guide
 
-**Local Demonstration URL:** `http://localhost:8088` *(unified Nginx reverse proxy via `compose.prod.yaml` — local demonstration environment, not cloud-hosted)*  
+**Live Azure URL (primary):** https://ecogrid-p2p-gourav.southindia.cloudapp.azure.com  
+**Demo accounts (synthetic seed data):** `buyer@example.com`, `prosumer@example.com`, `admin@example.com` — password `Password@123`  
+**Local fallback:** `https://localhost:8443` via `compose.prod.yaml` (self-signed placeholder certificate; see LOCAL_DEPLOYMENT.md)
 **Alternative Dev Compose URLs:** `http://localhost:4173` (frontend) & `http://localhost:8080` (API Gateway) via `docker-compose.yml`
 
 ## Pre-Demo Startup (Zero Internet Dependency Once Images Are Built)
@@ -34,4 +36,4 @@ docker compose -f compose.prod.yaml ps
 10. **Transaction History:** Open `/buyer/transactions` and `/buyer/wallet` showing exact debit/credit conservation.
 11. **Database Persistence & Restart Recovery:** Restart `ecogrid-postgres` and `ecogrid-matching-service`, reload the browser, and confirm all users, listings, trades, and wallets persist intact.
 12. **Automated Testing Results:** Present `mvn -B verify` (293/293 PASS, 90.6% LINE / 81.1% BRANCH), `npm test` (22/22 PASS, 0 vulnerabilities), Playwright E2E (7/7 PASS), and GitHub Actions CI run.
-13. **Scope Transparency:** Explicitly note that cloud deployment was excluded from the final scope (₹0 expenditure) and all demonstrated workflows run locally via Docker Compose.
+13. **Cloud Infrastructure:** Show `infrastructure/terraform/*.tf`, `terraform state list` (10 resources), the `ecogrid-p2p-rg` resource group in the Azure portal, `docker compose -f compose.prod.yaml ps` on the VM over SSH (10 healthy), and the padlock / certificate on the live URL. Mention cost (~$3.17/day on Free Trial credit, spending limit On).

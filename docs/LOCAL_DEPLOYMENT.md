@@ -1,6 +1,6 @@
 # EcoGrid P2P — Local Docker Deployment Guide
 
-**Deployment Scope:** Complete local containerized deployment on macOS (Apple Silicon `arm64`) / Linux using Docker Compose. Cloud deployment is explicitly excluded from the final scope (₹0 expenditure).
+**Deployment Scope:** Local containerized run on macOS (Apple Silicon `arm64`) / Linux for development and offline demos. The public deployment runs on Azure; see [AZURE_DEPLOYMENT.md](AZURE_DEPLOYMENT.md).
 
 ---
 
@@ -17,15 +17,17 @@ Exposes **only** the Nginx reverse proxy (`ecogrid-reverse-proxy`); PostgreSQL, 
 ```bash
 # In .env, set:
 #   HTTP_PORT=8088
+#   HTTPS_PORT=8443
 #   VITE_API_BASE_URL=
-#   CORS_ALLOWED_ORIGINS=http://localhost:8088,http://127.0.0.1:8088
+#   CORS_ALLOWED_ORIGINS=https://localhost:8443
 
+bash scripts/deploy/tls_bootstrap.sh placeholder localhost   # self-signed cert so nginx can start
 docker compose -f compose.prod.yaml up -d --build --wait
 ```
 
-- **Working Local Application URL:** `http://localhost:8088` *(local demonstration URL — not cloud-hosted)*
-- **Unified Swagger UI:** `http://localhost:8088/swagger-ui.html`
-- **Health Check:** `http://localhost:8088/healthz` and `http://localhost:8088/actuator/health`
+- **Local Application URL:** `https://localhost:8443` (accept the self-signed placeholder certificate; plain HTTP redirects to HTTPS)
+- **Unified Swagger UI:** `https://localhost:8443/swagger-ui.html`
+- **Health Check:** `http://localhost:8088/healthz` and `https://localhost:8443/actuator/health`
 
 ### Shutdown (Preserving PostgreSQL Data)
 ```bash

@@ -1,6 +1,6 @@
 # EcoGrid P2P — System Architecture (Phase 3 — Final Review)
 
-**Scope Note:** Cloud deployment has been officially excluded from the final Phase 3 scope. EcoGrid is architected, verified, and demonstrated as a complete **local microservices platform** running via Docker Compose on macOS (Apple Silicon `arm64`).
+**Deployment:** EcoGrid runs on Microsoft Azure at https://ecogrid-p2p-gourav.southindia.cloudapp.azure.com (single `Standard_D2as_v5` VM in South India, provisioned by Terraform, Docker Compose, Let's Encrypt TLS); see [AZURE_DEPLOYMENT.md](AZURE_DEPLOYMENT.md) for the cloud topology. The same `compose.prod.yaml` also runs locally on macOS (Apple Silicon `arm64`) for development. Port numbers below are container ports on the private Docker network; on Azure only Nginx publishes 80/443.
 
 ---
 

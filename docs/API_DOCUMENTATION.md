@@ -1,6 +1,6 @@
 # EcoGrid P2P — API Documentation
 
-All external APIs are served through the **API Gateway** (unified same-origin `http://localhost:8088/api/**` via Nginx in `compose.prod.yaml`, or `http://localhost:8080/api/**` in `docker-compose.yml`), with interactive OpenAPI documentation at `/swagger-ui.html`.
+All external APIs are served through the **API Gateway** (unified same-origin `https://ecogrid-p2p-gourav.southindia.cloudapp.azure.com/api/**` via Nginx in `compose.prod.yaml` on Azure, `https://localhost:8443/api/**` locally, or `http://localhost:8080/api/**` in `docker-compose.yml`), with interactive OpenAPI documentation at `/swagger-ui.html`.
 
 ## Authentication & Rate Limiting
 - **Authentication:** `Authorization: Bearer <HS256 JWT>` required on all `/api/**` endpoints except `/api/auth/register` and `/api/auth/login`.
