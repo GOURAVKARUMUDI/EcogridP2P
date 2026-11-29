@@ -69,3 +69,7 @@ infrastructure/terraform/terraform.tfvars
 infrastructure/terraform/tfplan
 docker/nginx/prod-https.conf
 infrastructure/terraform/tfplan*
+
+# PostgreSQL dumps written by scripts/deploy/backup_db.sh (contain application data)
+backups/
+*.sql.gz
